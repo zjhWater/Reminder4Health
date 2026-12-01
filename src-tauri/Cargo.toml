@@ -1,11 +1,11 @@
 [package]
-name = "bigwater-desktop"
+name = "reminder4health"
 version = "0.1.0"
 edition = "2021"
 description = "Desktop stand-up and water reminder"
 
 [lib]
-name = "bigwater_desktop_lib"
+name = "reminder4health_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

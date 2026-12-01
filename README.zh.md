@@ -1,10 +1,10 @@
-# bigwater-desktop
+# Reminder4Health
 
 [English](README.md) | 中文
 
 **Windows 桌面上的久坐与喝水提醒挂件。** 一个像素小人坐在电脑前：默认每 30 分钟提醒你起身活动，水杯按在座时长蓄水，点一下就记一杯。
 
-> 独立桌面应用（Tauri v2）· 不是 DSH 插件 · MIT
+> 仓库：<https://github.com/zjhWater/Reminder4Health> · 独立桌面应用（Tauri v2）· 不是 DSH 插件 · MIT
 
 ## 解决什么问题
 
@@ -28,22 +28,22 @@
 
 ## 与原插件的区别
 
-本项目（bigwater-desktop）和 DSH 插件（BigWater4Workers）是**两个独立项目**，界面与计时规则同源，但：
+本项目（Reminder4Health）和 DSH 插件（BigWater4Workers）是**两个独立项目**，界面与计时规则同源，但：
 
-| | bigwater-desktop | DSH 插件 |
+| | Reminder4Health | DSH 插件 |
 | --- | --- | --- |
 | 形态 | 独立 Windows 程序，系统托盘常驻 | DSH 桌面端页面内挂件 |
 | 关闭窗口 | 隐藏到托盘，**仍在后台计时提醒** | 页面关闭后不再提醒 |
 | 真正退出 | 托盘菜单“退出” | 关闭 DSH 页面 |
 | 系统通知 | 有（Windows 通知中心） | 无 |
-| 存档 | `%APPDATA%\bigwater-desktop\state.json` | `localStorage` + `~/.dsh/`，**两处不共用** |
+| 存档 | `%APPDATA%\Reminder4Health\state.json` | `localStorage` + `~/.dsh/`，**两处不共用** |
 | 开机自启 | 支持 | 跟随宿主 |
 | 边缘吸附 / 水平镜像 | 不支持 | 支持 |
 | 迷你杯排位置 | 固定在窗口底部 | 跟随输入框 |
 
 ## 安装
 
-**安装包（推荐）**：运行 `bigwater-desktop_0.1.0_x64-setup.exe`。
+**安装包（推荐）**：运行 `Reminder4Health_0.1.0_x64-setup.exe`。
 
 - 按当前用户安装，默认不需要管理员权限。
 - 依赖系统自带的 WebView2（Windows 10/11 已内置）。
@@ -119,10 +119,11 @@
 
 | 保存位置 | 内容 |
 | --- | --- |
-| `%APPDATA%\bigwater-desktop\state.json` | 设置、窗口位置、当天工时和喝水进度、开关机与迷你状态 |
+| `%APPDATA%\Reminder4Health\state.json` | 设置、窗口位置、当天工时和喝水进度、开关机与迷你状态 |
 
 - 存档损坏时会自动备份为 `state.json.corrupt-<时间戳>`，并以默认值重新开始。
 - 卸载程序不会自动删除存档；需要彻底清理时手动删除该文件。
+- 早期开发版曾把存档放在 `%APPDATA%\bigwater-desktop` 目录；如想保留旧进度，可手动把其中的 `state.json` 复制到 `%APPDATA%\Reminder4Health`。
 - 系统通知由 Windows 本地处理，不需要联网；可在“设置 → 系统 → 通知”中关闭本应用的通知。
 
 ## 故障排查

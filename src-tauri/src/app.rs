@@ -55,7 +55,7 @@ pub fn run() {
             let storage = Storage::new(Storage::default_path());
             let load = storage.load();
             if let Some(issue) = &load.issue {
-                eprintln!("[bigwater] {issue}");
+                eprintln!("[reminder4health] {issue}");
             }
             let timer = Timer::new(load.state, now_ms());
             let snapshot = timer.snapshot();
@@ -81,7 +81,7 @@ pub fn run() {
                 }
             }
             if let Err(err) = apply_autostart(app.handle(), snapshot.settings.auto_start) {
-                eprintln!("[bigwater] autostart sync failed: {err}");
+                eprintln!("[reminder4health] autostart sync failed: {err}");
             }
             build_tray(app.handle())?;
             spawn_ticker(app.handle().clone());
@@ -123,7 +123,7 @@ pub fn run() {
             resize_window
         ])
         .run(tauri::generate_context!())
-        .expect("failed to run bigwater-desktop");
+        .expect("failed to run reminder4health");
 }
 
 fn apply<F>(app: &AppHandle, shared: State<'_, Shared>, mutate: F) -> Result<PersistedState, String>
@@ -167,7 +167,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&show, &pause, &quit])?;
 
     let mut builder = TrayIconBuilder::new()
-        .tooltip("BigWater 久坐与喝水提醒")
+        .tooltip("Reminder4Health 久坐与喝水提醒")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => {

@@ -22,10 +22,10 @@ impl Storage {
         directories::BaseDirs::new()
             .map(|base| {
                 base.config_dir()
-                    .join("bigwater-desktop")
+                    .join("Reminder4Health")
                     .join("state.json")
             })
-            .unwrap_or_else(|| PathBuf::from("bigwater-desktop-state.json"))
+            .unwrap_or_else(|| PathBuf::from("Reminder4Health-state.json"))
     }
 
     pub fn path(&self) -> &Path {
@@ -104,7 +104,7 @@ mod tests {
 
     fn temp_storage(name: &str) -> (Storage, PathBuf) {
         let dir = std::env::temp_dir().join(format!(
-            "bigwater-storage-test-{}-{name}",
+            "reminder4health-storage-test-{}-{name}",
             std::process::id()
         ));
         let _ = fs::remove_dir_all(&dir);
@@ -197,6 +197,6 @@ mod tests {
     fn default_path_points_to_appdata() {
         let path = Storage::default_path();
         let text = path.to_string_lossy().to_lowercase();
-        assert!(text.ends_with("bigwater-desktop\\state.json") || text.ends_with("bigwater-desktop/state.json"));
+        assert!(text.ends_with("reminder4health\\state.json") || text.ends_with("reminder4health/state.json"));
     }
 }

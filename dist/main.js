@@ -1,4 +1,4 @@
-// BigWater desktop widget: pixel workstation ported from the DSH plugin.
+// Reminder4Health desktop widget: pixel workstation ported from the DSH plugin.
 // Rust owns every timing/state decision; this file only renders snapshots
 // from `get_state` / `state-changed` and maps clicks to invoke commands.
 (function () {
@@ -424,7 +424,7 @@
   ].join('')
 
   var host = document.createElement('div')
-  host.id = 'bigwater-widget'
+  host.id = 'reminder4health-widget'
   host.setAttribute('data-mode', 'boot')
   var shadow = host.attachShadow({ mode: 'open' })
   shadow.innerHTML = TEMPLATE

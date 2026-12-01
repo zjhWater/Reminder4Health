@@ -1,10 +1,10 @@
-# bigwater-desktop
+# Reminder4Health
 
 English | [中文](README.zh.md)
 
 **A stand-up and water reminder widget for the Windows desktop.** A pixel worker sits at a computer: every 30 minutes it asks you to stand up, and the water cup fills from your desk time — click it to log a glass.
 
-> Standalone desktop app (Tauri v2) · not a DSH plugin · MIT
+> Repository: <https://github.com/zjhWater/Reminder4Health> · standalone desktop app (Tauri v2) · not a DSH plugin · MIT
 
 ## What it solves
 
@@ -28,22 +28,22 @@ This is a **desktop reminder, not a system alarm or health tracker**: it cannot 
 
 ## Differences from the DSH plugin
 
-This project (bigwater-desktop) and the DSH plugin (BigWater4Workers) are **two independent projects**. The UI and timing rules are shared, but:
+This project (Reminder4Health) and the DSH plugin (BigWater4Workers) are **two independent projects**. The UI and timing rules are shared, but:
 
-| | bigwater-desktop | DSH plugin |
+| | Reminder4Health | DSH plugin |
 | --- | --- | --- |
 | Form | Standalone Windows app with tray | In-page widget inside DSH desktop |
 | Closing the window | Hides to tray, **keeps reminding** | Reminders stop when the page closes |
 | Real quit | Tray menu → Quit | Close the DSH page |
 | System notifications | Yes (Windows notification center) | No |
-| Save file | `%APPDATA%\bigwater-desktop\state.json` | `localStorage` + `~/.dsh/`, **not shared** |
+| Save file | `%APPDATA%\Reminder4Health\state.json` | `localStorage` + `~/.dsh/`, **not shared** |
 | Launch at login | Built in | Follows the host |
 | Edge snapping / mirroring | Not supported | Supported |
 | Mini cup bar position | Bottom of the widget window | Follows the input box |
 
 ## Install
 
-**Installer (recommended)**: run `bigwater-desktop_0.1.0_x64-setup.exe`.
+**Installer (recommended)**: run `Reminder4Health_0.1.0_x64-setup.exe`.
 
 - Installs per user; no administrator rights needed by default.
 - Uses the system WebView2 runtime (bundled with Windows 10/11).
@@ -119,10 +119,11 @@ Everything stays on your PC. No uploads, no telemetry. One save file:
 
 | Location | Contents |
 | --- | --- |
-| `%APPDATA%\bigwater-desktop\state.json` | Settings, window position, daily work/water progress, power and mini state |
+| `%APPDATA%\Reminder4Health\state.json` | Settings, window position, daily work/water progress, power and mini state |
 
 - A corrupt save is backed up as `state.json.corrupt-<timestamp>` and replaced with defaults.
 - Uninstalling does not delete the save; remove the file manually for a clean slate.
+- Early development builds kept the save in `%APPDATA%\bigwater-desktop`; copy its `state.json` into `%APPDATA%\Reminder4Health` to keep the old progress.
 - Windows notifications are handled locally; you can turn them off in Windows Settings → Notifications.
 
 ## Troubleshooting

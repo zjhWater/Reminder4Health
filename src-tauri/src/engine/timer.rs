@@ -19,6 +19,18 @@ pub enum Event {
     CupRetry,
 }
 
+impl Event {
+    pub fn name(self) -> &'static str {
+        match self {
+            Event::Remind => "Remind",
+            Event::RetryRemind => "RetryRemind",
+            Event::ReminderHide => "ReminderHide",
+            Event::CupFull => "CupFull",
+            Event::CupRetry => "CupRetry",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
     Idle,
@@ -337,6 +349,9 @@ impl Timer {
         let old_interval = self.state.settings.interval;
         settings.normalize();
         self.state.settings = settings;
+        if !self.state.settings.water_on {
+            self.state.runtime.mini = false;
+        }
         if self.state.settings.interval != old_interval
             && self.reminder_active(now)
             && self.phase == Phase::Idle
@@ -348,6 +363,10 @@ impl Timer {
 
     pub fn set_mini(&mut self, mini: bool) {
         self.state.runtime.mini = mini;
+    }
+
+    pub fn set_pos(&mut self, pos: super::state::Pos) {
+        self.state.pos = Some(pos);
     }
 }
 
@@ -653,8 +672,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_are_clamped_on_update() {
-        let t0 = at(10, 9, 0);
+    fn settings_are_clamped_on_update() {        let t0 = at(10, 9, 0);
         let mut timer = powered(t0, Settings::default());
         let settings = Settings {
             interval: 1,
@@ -683,5 +701,39 @@ mod tests {
         assert!(!timer.snapshot().runtime.mini);
         timer.set_mini(true);
         assert!(timer.snapshot().runtime.mini);
+    }
+
+    #[test]
+    fn turning_water_off_leaves_mini_mode() {
+        let t0 = at(10, 9, 0);
+        let mut timer = Timer::new(PersistedState::default(), t0);
+        timer.set_mini(true);
+        let settings = Settings {
+            water_on: false,
+            ..Settings::default()
+        };
+        timer.update_settings(settings, t0);
+        assert!(!timer.snapshot().runtime.mini);
+    }
+
+    #[test]
+    fn pos_roundtrips_in_snapshot() {
+        let t0 = at(10, 9, 0);
+        let mut timer = Timer::new(PersistedState::default(), t0);
+        assert_eq!(timer.snapshot().pos, None);
+        timer.set_pos(super::super::state::Pos { x: 120, y: 480 });
+        assert_eq!(
+            timer.snapshot().pos,
+            Some(super::super::state::Pos { x: 120, y: 480 })
+        );
+    }
+
+    #[test]
+    fn event_names_match_frontend_contract() {
+        assert_eq!(Event::Remind.name(), "Remind");
+        assert_eq!(Event::RetryRemind.name(), "RetryRemind");
+        assert_eq!(Event::ReminderHide.name(), "ReminderHide");
+        assert_eq!(Event::CupFull.name(), "CupFull");
+        assert_eq!(Event::CupRetry.name(), "CupRetry");
     }
 }

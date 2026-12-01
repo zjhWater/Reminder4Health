@@ -140,6 +140,7 @@ pub struct RuntimeState {
     pub mini: bool,
 }
 
+/// Bottom-right corner of the widget window, in physical screen pixels.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Pos {

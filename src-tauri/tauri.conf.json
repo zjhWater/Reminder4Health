@@ -19,7 +19,6 @@
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
-        "center": true,
         "shadow": false
       }
     ],

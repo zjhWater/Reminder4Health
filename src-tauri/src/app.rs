@@ -46,6 +46,10 @@ fn moved_persist_suppressed() -> bool {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let storage = Storage::new(Storage::default_path());
@@ -75,6 +79,9 @@ pub fn run() {
                     let corner = (pos.x + size.width as i32, pos.y + size.height as i32);
                     persist_pos(app.handle(), &window, corner);
                 }
+            }
+            if let Err(err) = apply_autostart(app.handle(), snapshot.settings.auto_start) {
+                eprintln!("[bigwater] autostart sync failed: {err}");
             }
             build_tray(app.handle())?;
             spawn_ticker(app.handle().clone());
@@ -420,7 +427,25 @@ fn update_settings(
     settings: Settings,
 ) -> Result<PersistedState, String> {
     let now = now_ms();
+    let auto_start_changed = {
+        let guard = shared.lock().map_err(|err| err.to_string())?;
+        guard.timer.snapshot().settings.auto_start != settings.auto_start
+    };
+    if auto_start_changed {
+        apply_autostart(&app, settings.auto_start)?;
+    }
     apply(&app, shared, move |timer| timer.update_settings(settings, now))
+}
+
+fn apply_autostart(app: &AppHandle, enable: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let manager = app.autolaunch();
+    let result = if enable {
+        manager.enable()
+    } else {
+        manager.disable()
+    };
+    result.map_err(|err| format!("开机自启设置失败: {err}"))
 }
 
 #[tauri::command]

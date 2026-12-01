@@ -59,6 +59,9 @@ pub struct Settings {
     pub show_work: bool,
     #[serde(default)]
     pub lang: Lang,
+    /// Launch the widget when the user logs in. Off by default.
+    #[serde(default)]
+    pub auto_start: bool,
 }
 
 impl Default for Settings {
@@ -73,6 +76,7 @@ impl Default for Settings {
             water_goal: 8,
             show_work: true,
             lang: Lang::Auto,
+            auto_start: false,
         }
     }
 }
@@ -159,4 +163,30 @@ pub struct PersistedState {
     pub runtime: RuntimeState,
     #[serde(default)]
     pub pos: Option<Pos>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_settings_without_autostart_defaults_off() {
+        let json = r#"{"interval":45,"sound":false,"volume":50,"scale":1.5,"uiFont":28,"waterOn":true,"waterGoal":6,"showWork":false,"lang":"zh"}"#;
+        let settings: Settings = serde_json::from_str(json).expect("legacy settings parse");
+        assert!(!settings.auto_start);
+        assert_eq!(settings.interval, 45);
+        assert_eq!(settings.lang, Lang::Zh);
+    }
+
+    #[test]
+    fn autostart_serializes_camel_case_and_roundtrips() {
+        let settings = Settings {
+            auto_start: true,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&settings).expect("serialize");
+        assert!(json.contains("\"autoStart\":true"));
+        let back: Settings = serde_json::from_str(&json).expect("parse");
+        assert!(back.auto_start);
+    }
 }

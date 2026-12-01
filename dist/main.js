@@ -30,6 +30,7 @@
       unitCup: '杯',
       workRecord: '工作记录',
       workRecordAuto: '累计开机且在座的时长',
+      autoStart: '开机自启',
       size: '画面大小',
       fontSize: '角标字号',
       resume: '恢复提醒',
@@ -78,6 +79,7 @@
       unitCup: 'cups',
       workRecord: 'Work log',
       workRecordAuto: 'desk time since boot',
+      autoStart: 'Launch at login',
       size: 'Size',
       fontSize: 'Badge size',
       resume: 'Resume',
@@ -260,6 +262,7 @@
     '    <label class="field"><span data-i18n="volume">提示音量</span><input id="fVolume" type="range" min="0" max="100" step="5"><em class="scaleval" id="fVolumeVal">70%</em></label>',
     '    <label class="field"><span data-i18n="waterOn">喝水提醒</span><input id="fWaterOn" type="checkbox"><b class="drinkcount" id="drinkCount">0</b><em>/</em><input id="fWaterGoal" type="number" min="1" max="20" step="1"><em data-i18n="unitCup">杯</em></label>',
     '    <label class="field"><span data-i18n="workRecord">工作记录</span><input id="fShowWork" type="checkbox"><em data-i18n="workRecordAuto">累计开机且在座的时长</em></label>',
+    '    <label class="field"><span data-i18n="autoStart">开机自启</span><input id="fAutoStart" type="checkbox"></label>',
     '    <label class="field"><span data-i18n="size">画面大小</span><input id="fScale" type="range" min="50" max="300" step="5"><em class="scaleval" id="fScaleVal">100%</em></label>',
     '    <label class="field"><span data-i18n="fontSize">角标字号</span><input id="fFont" type="range" min="20" max="48" step="2"><em class="scaleval" id="fFontVal">32px</em></label>',
     '    <div class="row"><button class="ghost" id="resumeBtn" hidden data-i18n="resume">恢复提醒</button></div>',
@@ -456,6 +459,7 @@
     waterOn: shadow.getElementById('fWaterOn'),
     waterGoal: shadow.getElementById('fWaterGoal'),
     showWork: shadow.getElementById('fShowWork'),
+    autoStart: shadow.getElementById('fAutoStart'),
     scale: shadow.getElementById('fScale'),
     font: shadow.getElementById('fFont')
   }
@@ -640,6 +644,7 @@
     fields.waterOn.checked = !!s.waterOn
     fields.waterGoal.value = String(clampInt(s.waterGoal, 1, 20, 8))
     fields.showWork.checked = !!s.showWork
+    fields.autoStart.checked = !!s.autoStart
     var pct = Math.round(clampInt(Math.round(s.scale * 100), 50, 300, 100))
     fields.scale.value = String(pct)
     scaleVal.textContent = pct + '%'
@@ -992,11 +997,12 @@
       sound: fields.sound.checked,
       waterOn: fields.waterOn.checked,
       waterGoal: clampInt(fields.waterGoal.value, 1, 20, 8),
-      showWork: fields.showWork.checked
+      showWork: fields.showWork.checked,
+      autoStart: fields.autoStart.checked
     })
   }
 
-  ;['lang', 'interval', 'sound', 'waterOn', 'waterGoal', 'showWork'].forEach(function (key) {
+  ;['lang', 'interval', 'sound', 'waterOn', 'waterGoal', 'showWork', 'autoStart'].forEach(function (key) {
     fields[key].addEventListener('change', function () {
       if (!st) return
       pushSettings(readForm())

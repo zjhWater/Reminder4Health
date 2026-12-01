@@ -28,9 +28,18 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
     "category": "Utility",
-    "shortDescription": "Stand-up and water reminder"
+    "shortDescription": "Stand-up and water reminder",
+    "longDescription": "Pixel workstation widget for Windows that reminds you to stand up and drink water.",
+    "copyright": "© 2026 zjhWater",
+    "publisher": "zjhWater",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"]
+      }
+    }
   }
 }

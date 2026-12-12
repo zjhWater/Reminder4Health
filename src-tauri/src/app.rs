@@ -3,14 +3,22 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
 };
-use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 
 use crate::engine::layout;
-use crate::engine::{now_ms, Event, PersistedState, Pos, Settings, Storage, Timer};
+use crate::engine::history;
+use crate::engine::timer::tick_with_desktop;
+use crate::engine::{
+    now_ms, CloseAction, DesktopEvent, Event, HistoryReport, InputActivity, PersistedState, Pos,
+    Settings, Storage, Timer,
+};
+use crate::windows_input::InputMonitor;
+use crate::windows_shell::{fullscreen_active, Balloon};
 
 pub struct AppInner {
     timer: Timer,
@@ -52,7 +60,13 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
-            let storage = Storage::new(Storage::default_path());
+            // 隔离存档：仅当显式设置环境变量时启用，便于 UI/勿扰冒烟测试，
+            // 不污染真实 %APPDATA%\Reminder4Health\state.json。默认行为不变。
+            let storage = match std::env::var_os("REMINDER4HEALTH_STATE") {
+                Some(dir) => Storage::new(std::path::PathBuf::from(dir).join("state.json")),
+                None => Storage::new(Storage::default_path()),
+            };
+
             let load = storage.load();
             if let Some(issue) = &load.issue {
                 eprintln!("[reminder4health] {issue}");
@@ -84,6 +98,7 @@ pub fn run() {
                 eprintln!("[reminder4health] autostart sync failed: {err}");
             }
             build_tray(app.handle())?;
+            configure_notifications(app.handle());
             spawn_ticker(app.handle().clone());
             Ok(())
         })
@@ -120,7 +135,9 @@ pub fn run() {
             resume,
             update_settings,
             set_mini,
-            resize_window
+            close_from_button,
+            resize_window,
+            history_report
         ])
         .run(tauri::generate_context!())
         .expect("failed to run reminder4health");
@@ -150,32 +167,89 @@ fn after_change(app: &AppHandle, events: &[Event], snapshot: &PersistedState) {
 }
 
 fn notify(app: &AppHandle, event: &Event) {
-    let (title, body) = match event {
-        Event::Remind => ("该站起来活动一下了", "久坐提醒：起来走走，活动一下腰背。"),
-        Event::RetryRemind => ("再次提醒：起来活动", "上一次提醒还没确认，记得站起来活动。"),
-        Event::CupFull => ("该喝水啦", "已经专注一小时，去接杯水吧。"),
-        Event::CupRetry => ("喝水提醒", "别忘了补充水分。"),
+    let (title, body, cup) = match event {
+        Event::Remind => ("该站起来活动一下了", "久坐提醒：起来走走，活动一下腰背。", false),
+        Event::RetryRemind => ("再次提醒：起来活动", "上一次提醒还没确认，记得站起来活动。", false),
+        Event::CupFull | Event::CupRetry => ("该喝水啦", "已经专注一小时，去接杯水吧。", true),
         Event::ReminderHide => return,
     };
-    let _ = app.notification().builder().title(title).body(body).show();
+    let mut notification = app.notification().builder().title(title).body(body);
+    if cup {
+        notification = notification.action_type_id("drink");
+    }
+    let _ = notification.show();
+}
+
+fn configure_notifications(app: &AppHandle) {
+    // 插件 2.8.1 在 Windows toast 显示期间支持按钮回调；通知中心旧通知不保证回调。
+    let action = Action::builder("drink", "已喝一杯 / I drank a cup").build();
+    if let Err(err) = app
+        .notification()
+        .register_action_types(vec![ActionType::builder("drink").actions(vec![action]).build()])
+    {
+        eprintln!("[reminder4health] notification action registration failed: {err}");
+        return;
+    }
+    let action_app = app.clone();
+    let _ = app.notification().on_action(move |action| {
+        if action.action_id() != "drink" {
+            return;
+        }
+        let app = action_app.clone();
+        let now = now_ms();
+        if let Ok(snapshot) = (|| -> Result<PersistedState, String> {
+            let shared = app.state::<Shared>();
+            let mut guard = shared.lock().map_err(|err| err.to_string())?;
+            guard.timer.drink(now);
+            let snapshot = guard.timer.snapshot();
+            guard.save()?;
+            Ok(snapshot)
+        })() {
+            let _ = app.emit("state-changed", snapshot);
+        }
+    });
+}
+
+fn fullscreen_quiet_hint(app: &AppHandle, event: &DesktopEvent) {
+    let body = match event {
+        DesktopEvent::QuietStand => {
+            "全屏勿扰：久坐提醒已保留，退出全屏后补提醒 / Reminder deferred"
+        }
+        DesktopEvent::QuietCup => {
+            "全屏勿扰：喝水提醒已保留，退出全屏后补提醒 / Water reminder deferred"
+        }
+        DesktopEvent::Event(_) => return,
+    };
+    if let Some(balloon) = app.try_state::<Balloon>() {
+        balloon.show("Reminder4Health", body);
+    }
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "显示挂件", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "toggle-pause", "暂停/恢复", true, None::<&str>)?;
+    let summary = MenuItem::with_id(app, "summary", "本周小结 / This week", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &pause, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &pause, &summary, &quit])?;
 
     let mut builder = TrayIconBuilder::new()
         .tooltip("Reminder4Health 久坐与喝水提醒")
         .menu(&menu)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "show" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if matches!(
+                event,
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
                 }
+            ) {
+                show_main(tray.app_handle());
             }
+        })
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => show_main(app),
+            "summary" => show_summary(app),
             "toggle-pause" => toggle_pause(app),
             "quit" => app.exit(0),
             _ => {}
@@ -185,6 +259,35 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     builder.build(app)?;
     Ok(())
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn show_summary(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("summary") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    if let Err(err) = WebviewWindowBuilder::new(
+        app,
+        "summary",
+        tauri::WebviewUrl::App("summary.html".into()),
+    )
+        .title("本周小结 / This week")
+        .inner_size(460.0, 480.0)
+        .resizable(false)
+        .maximizable(false)
+        .always_on_top(true)
+        .build()
+    {
+        eprintln!("[reminder4health] summary window failed: {err}");
+    }
 }
 
 fn toggle_pause(app: &AppHandle) {
@@ -213,35 +316,78 @@ fn toggle_pause(app: &AppHandle) {
     after_change(app, &events, &snapshot);
 }
 
-fn tick_once(shared: &Shared, now: i64) -> Option<(Vec<Event>, PersistedState, bool)> {
+fn tick_once(
+    shared: &Shared,
+    now: i64,
+    input: Option<InputActivity>,
+    fullscreen: bool,
+) -> Option<(Vec<DesktopEvent>, PersistedState, bool)> {
     let mut guard = shared.lock().ok()?;
-    let events = guard.timer.tick(now);
+    let before = guard.timer.snapshot().runtime;
+    let desktop_events = tick_with_desktop(&mut guard.timer, now, input, fullscreen);
+    let changed = before != guard.timer.snapshot().runtime;
     guard.ticks_since_save += 1;
-    let saved = guard.ticks_since_save >= SAVE_EVERY_TICKS;
+    let saved = changed || guard.ticks_since_save >= SAVE_EVERY_TICKS;
     if saved {
         guard.ticks_since_save = 0;
         let _ = guard.save();
     }
-    Some((events, guard.timer.snapshot(), saved))
+    Some((desktop_events, guard.timer.snapshot(), saved))
 }
 
 fn spawn_ticker(app: AppHandle) {
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_secs(1));
-        let now = now_ms();
-        let Some((events, snapshot, saved)) = tick_once(&app.state::<Shared>(), now) else {
-            continue;
-        };
-        if !events.is_empty() || saved {
-            after_change(&app, &events, &snapshot);
+    std::thread::spawn(move || {
+        let mut input = InputMonitor::default();
+        let balloon = Balloon::new();
+        if let Some(balloon) = balloon {
+            // 气泡通道只承载勿扰提示，图标保持隐藏。
+            let _ = app.manage(balloon);
+        }
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let now = now_ms();
+            let fullscreen = fullscreen_active();
+            let Some((events, snapshot, saved)) =
+                tick_once(&app.state::<Shared>(), now, input.sample(), fullscreen)
+            else {
+                continue;
+            };
+            if fullscreen && snapshot.settings.fullscreen_dnd {
+                // 勿扰只抑制提醒出口；计时与自动离座事件照常通知前端。
+                for event in &events {
+                    if let Some(event) = event.event() {
+                        if event != Event::ReminderHide {
+                            continue;
+                        }
+                        let _ = app.emit("timer-event", event.name());
+                    } else {
+                        fullscreen_quiet_hint(&app, event);
+                    }
+                }
+                if !events.is_empty() || saved {
+                    let _ = app.emit("state-changed", &snapshot);
+                }
+            } else if !events.is_empty() || saved {
+                let normal: Vec<Event> = events.iter().filter_map(|e| e.event()).collect();
+                after_change(&app, &normal, &snapshot);
+            }
         }
     });
 }
 
 fn persist_pos(app: &AppHandle, window: &WebviewWindow, corner: (i32, i32)) {
-    let corner = match work_area_for(window, corner) {
-        Some(work) => layout::clamp_corner(corner, work),
-        None => corner,
+    // 首次放置（存档还没有 pos）不钳制：右下角锚点贴在工作区边缘外，会被钳回(0,0)。
+    let first_place = app
+        .try_state::<Shared>()
+        .and_then(|shared| shared.lock().ok().map(|guard| guard.timer.snapshot().pos))
+        .is_none();
+    let corner = if first_place {
+        corner
+    } else {
+        match work_area_for(window, corner) {
+            Some(work) => layout::clamp_corner(corner, work),
+            None => corner,
+        }
     };
     let Some(shared) = app.try_state::<Shared>() else {
         return;
@@ -313,7 +459,11 @@ fn restore_position(window: &WebviewWindow, state: &PersistedState) -> tauri::Re
 }
 
 fn place_default(window: &WebviewWindow) -> tauri::Result<()> {
-    let Some(monitor) = window.primary_monitor()? else {
+    // 取挂件当前所在显示器（首次启动即主显示器），避免多屏时按主屏坐标放到左上角。
+    let monitor = window
+        .current_monitor()?
+        .or(window.primary_monitor()?);
+    let Some(monitor) = monitor else {
         return Ok(());
     };
     let size = window.outer_size()?;
@@ -488,6 +638,38 @@ fn set_mini(
     }
     after_change(&app, &[], &snapshot);
     Ok(snapshot)
+}
+
+/// 悬停 × 按钮：按 close_action 设置决定隐藏到托盘还是退出。
+/// 退出前先保存一次存档，保证当天进度不丢。
+#[tauri::command]
+fn close_from_button(app: AppHandle, shared: State<'_, Shared>) -> Result<(), String> {
+    let action = {
+        let guard = shared.lock().map_err(|err| err.to_string())?;
+        let _ = guard.save();
+        guard.timer.snapshot().settings.close_action
+    };
+    if let Some(window) = app.get_webview_window("main") {
+        match action {
+            CloseAction::Hide => {
+                let _ = window.hide();
+            }
+            CloseAction::Quit => app.exit(0),
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn history_report(shared: State<'_, Shared>) -> Result<HistoryReport, String> {
+    let guard = shared.lock().map_err(|err| err.to_string())?;
+    let snapshot = guard.timer.snapshot();
+    Ok(history::report(
+        now_ms(),
+        &snapshot.day,
+        &snapshot.history,
+        &snapshot.settings,
+    ))
 }
 
 #[tauri::command]

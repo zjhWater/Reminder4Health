@@ -127,6 +127,7 @@ mod tests {
                 water_ms: 123_000,
                 worked_ms: 456_000,
                 full_since: Some(1_000),
+                stand_acks: 0,
             },
             ..PersistedState::default()
         };

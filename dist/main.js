@@ -33,12 +33,24 @@
       autoStart: '开机自启',
       size: '画面大小',
       fontSize: '角标字号',
+      bgOpacity: '背景透明度',
+      smartAway: '智能休息',
+      smartAwayHint: '空闲后自动离座，新输入自动回来；锁屏期间不计时',
+      awayIdle: '空闲阈值',
+      closeAction: '× 按钮',
+      fullscreenDnd: '全屏时勿扰',
+      fullscreenHint: '全屏时不弹卡片、不发通知、不响提示音；退出全屏后各补一次提醒',
+      closeHide: '隐藏到托盘',
+      closeQuit: '退出程序',
       resume: '恢复提醒',
       guide: '参考《中国居民膳食指南（2022）》：成年男性每天饮水 1700ml、女性 1500ml。',
       cardTitle: '站起来活动活动，喝点水',
       ack: '我站起来了！',
       snooze: '再过 5 分钟',
       pauseToday: '不再提醒',
+      cupTitle: '已经专注一小时，去喝杯水吧',
+      drank: '已喝一杯',
+      gotIt: '知道了',
       miniCollapse: '收起到小杯排',
       settings: '设置',
       petLabel: '久坐提醒',
@@ -82,12 +94,24 @@
       autoStart: 'Launch at login',
       size: 'Size',
       fontSize: 'Badge size',
+      bgOpacity: 'Background opacity',
+      smartAway: 'Smart away',
+      smartAwayHint: 'Away after idle, back on new input; no timing while locked',
+      awayIdle: 'Idle threshold',
+      closeAction: '× button',
+      fullscreenDnd: 'Do not disturb in fullscreen',
+      fullscreenHint: 'No cards, notifications or chimes in fullscreen; each reminder is shown once after leaving fullscreen',
+      closeHide: 'Hide to tray',
+      closeQuit: 'Quit app',
       resume: 'Resume',
       guide: 'Reference: Chinese Dietary Guidelines (2022) — 1700 ml a day for adult men, 1500 ml for adult women.',
       cardTitle: 'Time to stand up and drink some water',
       ack: 'I stood up!',
       snooze: 'In 5 minutes',
       pauseToday: 'Not today',
+      cupTitle: 'One hour focused — time for a glass of water',
+      drank: 'I drank a cup',
+      gotIt: 'Got it',
       miniCollapse: 'Collapse to cups',
       settings: 'Settings',
       petLabel: 'Stand-up reminder',
@@ -119,6 +143,8 @@
   var TEMPLATE = [
     '<style>',
     ':host{all:initial;display:block;position:fixed;right:0;bottom:0;--scale:1;--ui:32px;--base:240px;--hsize:15px;',
+    // 底板跟随系统主题：浅色白底、深色深灰底，透明度由 --bg-opacity 控制。
+    '--bg-plate:rgba(245,246,248,var(--bg-opacity,.5));',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;',
     'font-size:15px;line-height:1.5;color:#1f2430;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}',
     '.stack{position:relative;display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding:8px;box-sizing:border-box}',
@@ -127,6 +153,7 @@
     '.card,.panel{position:relative;width:340px;box-sizing:border-box;background:#fff;',
     'border:1px solid #e6e8f0;border-radius:14px;font-family:var(--hfont,inherit);font-size:var(--hsize,15px);',
     'line-height:1.6;box-shadow:0 10px 30px rgba(24,32,55,.14),0 2px 6px rgba(24,32,55,.06);padding:14px 16px 12px;overflow:auto;overflow-wrap:anywhere}',
+    '.panel{position:fixed;right:8px;top:8px;z-index:4;max-height:calc(100vh - 16px);max-width:calc(100vw - 16px)}',
     '@keyframes cardIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}',
     '.card.show{animation:cardIn .18s ease-out}',
     '.card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}',
@@ -158,7 +185,7 @@
     '.scaleval{width:42px;text-align:right;color:#98a2b3;font-variant-numeric:tabular-nums}',
     '.hint{margin-top:10px;font-size:calc(var(--hsize,15px) * .86);color:#98a2b3}',
     '.pet{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:4px 6px 2px;',
-    'border:0;border-radius:12px;background:transparent;cursor:grab;user-select:none;touch-action:none;',
+    'border:0;border-radius:12px;background:var(--bg-plate);cursor:grab;user-select:none;touch-action:none;',
     '-webkit-tap-highlight-color:transparent}',
     '.pet:active{cursor:grabbing}',
     '.pet:focus,.pet:focus-visible{outline:none}',
@@ -168,6 +195,8 @@
     'box-shadow:0 3px 10px rgba(24,32,55,.25);z-index:2}',
     '.menu span{display:block;width:12px;height:2px;border-radius:1px;background:#fff}',
     '.menu:hover{background:#4a5a80}',
+    '.menu.close{right:62px;font-size:12px;line-height:26px;color:#fff;text-align:center;font-weight:400}',
+    '.menu.close:hover{background:#b3423a}',
     '.menu:focus-visible{opacity:1;transform:none;pointer-events:auto}',
     ':host(:hover) .menu{opacity:1;transform:none;pointer-events:auto}',
     ':host([data-open]) .menu{opacity:0;pointer-events:none}',
@@ -247,7 +276,7 @@
     '.pose-stand{animation:stretch 1.4s steps(1,end) infinite}',
     '@keyframes stretch{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}',
     '@media (prefers-reduced-motion:reduce){.bob,.hand-a,.hand-b,.leg-a,.leg-b,.code,.pose-stand,.figure,.card.show,#cup.sip,.minicup.full svg{animation:none!important}}',
-    '@media (prefers-color-scheme:dark){:host{color:#e7eaf3}.card,.panel{background:#1c2130;border-color:#2b3247}',
+    '@media (prefers-color-scheme:dark){:host{color:#e7eaf3;--bg-plate:rgba(26,29,38,var(--bg-opacity,.5))}.card,.panel{background:#1c2130;border-color:#2b3247}',
     '.tag{background:#252c3d;color:#98a2b3}.badge{color:#a9b2c7}.icon:hover{background:#252c3d}p{color:#a9b2c7}',
     '.ghost{background:#252c3d;border-color:#2f374b;color:#dfe5f2}.ghost:hover{background:#2c3549}',
     '.field input,.field select{background:#232a3a;border-color:#333b52;color:#e7eaf3}.hint{color:#7b8496}}',
@@ -263,6 +292,13 @@
     '    <label class="field"><span data-i18n="waterOn">喝水提醒</span><input id="fWaterOn" type="checkbox"><b class="drinkcount" id="drinkCount">0</b><em>/</em><input id="fWaterGoal" type="number" min="1" max="20" step="1"><em data-i18n="unitCup">杯</em></label>',
     '    <label class="field"><span data-i18n="workRecord">工作记录</span><input id="fShowWork" type="checkbox"><em data-i18n="workRecordAuto">累计开机且在座的时长</em></label>',
     '    <label class="field"><span data-i18n="autoStart">开机自启</span><input id="fAutoStart" type="checkbox"></label>',
+    '    <label class="field"><span data-i18n="bgOpacity">背景透明度</span><input id="fBgOpacity" type="range" min="0" max="100" step="1"><em class="scaleval" id="fBgOpacityVal">50%</em></label>',
+    '    <label class="field"><span data-i18n="smartAway">智能休息</span><input id="fSmartAway" type="checkbox"></label>',
+    '    <label class="field" id="idleField"><span data-i18n="awayIdle">空闲阈值</span><input id="fAwayIdle" type="number" min="1" max="10" step="1"><em data-i18n="unitMinute">分钟</em></label>',
+    '    <p class="hint" data-i18n="smartAwayHint">空闲后自动离座，新输入自动回来；锁屏期间不计时</p>',
+    '    <label class="field"><span data-i18n="fullscreenDnd">全屏时勿扰</span><input id="fFullscreenDnd" type="checkbox"></label>',
+    '    <p class="hint" data-i18n="fullscreenHint">全屏时不弹卡片、不发通知、不响提示音；退出全屏后各补一次提醒</p>',
+    '    <label class="field"><span data-i18n="closeAction">× 按钮</span><select id="fCloseAction"><option value="hide" data-i18n="closeHide">隐藏到托盘</option><option value="quit" data-i18n="closeQuit">退出程序</option></select></label>',
     '    <label class="field"><span data-i18n="size">画面大小</span><input id="fScale" type="range" min="50" max="300" step="5"><em class="scaleval" id="fScaleVal">100%</em></label>',
     '    <label class="field"><span data-i18n="fontSize">角标字号</span><input id="fFont" type="range" min="20" max="48" step="2"><em class="scaleval" id="fFontVal">32px</em></label>',
     '    <div class="row"><button class="ghost" id="resumeBtn" hidden data-i18n="resume">恢复提醒</button></div>',
@@ -272,6 +308,10 @@
     '    <h2 data-i18n="cardTitle">站起来活动活动，喝点水</h2>',
     '    <div class="row actions"><button class="primary" id="ack" data-i18n="ack">我站起来了！</button><button class="ghost" id="snooze" data-i18n="snooze">再过 5 分钟</button>',
     '      <button class="ghost" id="pauseToday" data-i18n="pauseToday">不再提醒</button></div>',
+    '  </section>',
+    '  <section class="card" id="cupCard" hidden>',
+    '    <h2 data-i18n="cupTitle">已经专注一小时，去喝杯水吧</h2>',
+    '    <div class="row actions"><button class="primary" id="cupDrink" data-i18n="drank">已喝一杯</button><button class="ghost" id="cupGotIt" data-i18n="gotIt">知道了</button></div>',
     '  </section>',
     '  <button class="pet" id="pet" type="button" aria-label="久坐提醒" data-i18n-aria="petLabel">',
     '    <span class="stage">',
@@ -408,6 +448,7 @@
     '      <span class="badge" id="badge">—</span>',
     '    </span>',
     '  </button>',
+    '  <button class="menu close" id="closeBtn" type="button" title="隐藏到托盘" aria-label="隐藏到托盘">✕</button>',
     '  <button class="menu mini" id="miniBtn" type="button" title="收起到小杯排" aria-label="收起到小杯排" data-i18n-title="miniCollapse" data-i18n-aria="miniCollapse"><span></span></button>',
     '  <button class="menu" id="menuBtn" type="button" title="设置" aria-label="设置" data-i18n-title="settings" data-i18n-aria="settings"><span></span><span></span><span></span></button>',
     '  <div class="minibar" id="miniBar" hidden>',
@@ -434,9 +475,11 @@
   var pet = shadow.getElementById('pet')
   var badge = shadow.getElementById('badge')
   var card = shadow.getElementById('card')
+  var cupCard = shadow.getElementById('cupCard')
   var panel = shadow.getElementById('panel')
   var hint = shadow.getElementById('hint')
   var menuBtn = shadow.getElementById('menuBtn')
+  var closeBtn = shadow.getElementById('closeBtn')
   var miniBtn = shadow.getElementById('miniBtn')
   var miniBar = shadow.getElementById('miniBar')
   var miniCups = shadow.getElementById('miniCups')
@@ -460,21 +503,33 @@
     waterGoal: shadow.getElementById('fWaterGoal'),
     showWork: shadow.getElementById('fShowWork'),
     autoStart: shadow.getElementById('fAutoStart'),
+    bgOpacity: shadow.getElementById('fBgOpacity'),
+    smartAway: shadow.getElementById('fSmartAway'),
+    fullscreenDnd: shadow.getElementById('fFullscreenDnd'),
+    awayIdle: shadow.getElementById('fAwayIdle'),
+    closeAction: shadow.getElementById('fCloseAction'),
     scale: shadow.getElementById('fScale'),
     font: shadow.getElementById('fFont')
   }
   var scaleVal = shadow.getElementById('fScaleVal')
   var volumeVal = shadow.getElementById('fVolumeVal')
   var fontVal = shadow.getElementById('fFontVal')
+  var bgOpacityVal = shadow.getElementById('fBgOpacityVal')
+  var idleField = shadow.getElementById('idleField')
 
   var st = null
   var mode = 'boot'
-  var overlay = null          // 'card' | 'panel' | null
+  var overlay = null          // 'card' | 'cup' | 'panel' | null
   var posePin = null          // { name, until } local transition animation
   var hideTimer = null
   var lastFit = ''
-  var fitQueued = false
+  var fitTimer = null
+  var fitBusy = false
+  var fitShowPanel = false   // 打开设置时挂起显示，等目标尺寸的 resize 真正完成后再亮出来
+  var panelWindowSize = null
   var swallowPetClickUntil = 0
+  var settingsBusy = false
+  var pendingSettings = null
 
   function clampInt(value, min, max, fallback) {
     var n = Number(value)
@@ -651,6 +706,14 @@
     var fontPx = clampInt(s.uiFont, 20, 48, 32)
     fields.font.value = String(fontPx)
     fontVal.textContent = fontPx + 'px'
+    var bgOpacity = clampInt(s.bgOpacity, 0, 100, 50)
+    fields.bgOpacity.value = String(bgOpacity)
+    bgOpacityVal.textContent = bgOpacity + '%'
+    fields.smartAway.checked = !!s.smartAway
+    fields.fullscreenDnd.checked = !!s.fullscreenDnd
+    fields.awayIdle.value = String(clampInt(s.awayIdleMinutes, 1, 10, 2))
+    idleField.hidden = !s.smartAway
+    fields.closeAction.value = s.closeAction === 'quit' ? 'quit' : 'hide'
     renderStats()
   }
 
@@ -698,13 +761,22 @@
     var rt = st.runtime
     var mini = miniOn()
 
-    if (mini && overlay === 'card') hideCard()
+    if (mini && (overlay === 'card' || overlay === 'cup')) {
+      if (overlay === 'card') hideCard()
+      else hideCupCard()
+    }
 
     host.toggleAttribute('data-mini', mini)
     host.setAttribute('data-pc', rt.pcOn ? 'on' : 'off')
     miniBar.hidden = !mini
     host.style.setProperty('--ui', clampInt(s.uiFont, 20, 48, 32) + 'px')
     host.style.setProperty('--scale', String(Math.min(3, Math.max(0.5, Number(s.scale) || 1))))
+    host.style.setProperty('--bg-opacity', String(clampInt(s.bgOpacity, 0, 100, 50) / 100))
+
+    // × 按钮 tooltip 始终反映当前实际行为，避免“点了没退出”的错觉。
+    var closeKey = s.closeAction === 'quit' ? 'closeQuit' : 'closeHide'
+    closeBtn.title = t(closeKey)
+    closeBtn.setAttribute('aria-label', t(closeKey))
 
     applyLang()
     paintCup()
@@ -748,6 +820,7 @@
     if (!st) return
     if (miniOn()) { playChime(); return }
     if (overlay === 'panel') closePanel()
+    if (overlay === 'cup') hideCupCard()
     overlay = 'card'
     card.hidden = false
     syncOpenState()
@@ -763,6 +836,30 @@
     render()
   }
 
+  // 满杯轻量卡片：直接记录一杯或仅关掉本次提示；同一时刻只显示一张卡片
+  function showCupCard() {
+    if (!st) return
+    if (miniOn()) { playChime(); return }
+    if (overlay === 'panel') closePanel()
+    if (overlay === 'card') hideCard()
+    overlay = 'cup'
+    cupCard.hidden = false
+    syncOpenState()
+    cupCard.classList.remove('show')
+    void cupCard.offsetWidth
+    cupCard.classList.add('show')
+    playChime()
+    render()
+  }
+
+  function hideCupCard() {
+    cupCard.hidden = true
+    cupCard.classList.remove('show')
+    if (overlay === 'cup') overlay = null
+    syncOpenState()
+    if (st) render()
+  }
+
   function hideCard() {
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
     card.hidden = true
@@ -772,23 +869,52 @@
     if (st) render()
   }
 
+  function closeOverlays() {
+    hideCard()
+    hideCupCard()
+    closePanel()
+  }
+
   function openPanel() {
     if (!st) return
     hideCard()
+    hideCupCard()
     overlay = 'panel'
     fillForm()
+    // 面板是 position:fixed 且默认 hidden，scrollHeight 为 0；max-height 又受挂件小窗口钳制。
+    // 临时 visibility:hidden + 解除 max 约束占位，测出真实内容宽高，再 resize，完成后才显示。
+    panel.style.visibility = 'hidden'
+    panel.style.maxHeight = 'none'
+    panel.style.maxWidth = 'none'
     panel.hidden = false
+    var w = Math.ceil(panel.getBoundingClientRect().width)
+    var h = Math.ceil(panel.getBoundingClientRect().height)
+    panel.hidden = true
+    panel.style.visibility = ''
+    panel.style.maxHeight = ''
+    panel.style.maxWidth = ''
+    panelWindowSize = [Math.max(356, w + 16), Math.min(900, h + 16)]
     syncOpenState()
     renderBadge()
-    render()
+    fitShowPanel = true
+    fit().then(function () {
+      fitShowPanel = false
+      if (overlay !== 'panel') return
+      panel.hidden = false
+      renderBadge()
+      render()
+    })
   }
 
   function closePanel() {
     panel.hidden = true
+    panelWindowSize = null
+    fitShowPanel = false
     if (overlay === 'panel') overlay = null
     syncOpenState()
     if (st) render()
   }
+
 
   // ---------- 窗口尺寸：内容变化后请求后端调整（保持右下角锚点） ----------
 
@@ -798,8 +924,10 @@
   }
 
   function contentSize() {
+    if (fitShowPanel && panelWindowSize) return panelWindowSize
+    if (overlay === 'panel' && panelWindowSize) return panelWindowSize
     var width = 0
-    var nodes = [pet, card, panel, miniBar]
+    var nodes = [pet, card, cupCard, miniBar]
     for (var i = 0; i < nodes.length; i++) {
       var node = nodes[i]
       if (!node || node.hidden) continue
@@ -809,19 +937,28 @@
     return [Math.ceil(width) + 16, Math.ceil(height) + 16]
   }
 
+  // fit 返回 Promise：合并高频调用并串行 resize；等待期间新的 fit 调用共享同一个 Promise
   function fit() {
-    if (!st || fitQueued) return
-    fitQueued = true
-    requestAnimationFrame(function () {
-      fitQueued = false
-      if (!st) return
-      var size = (miniOn() && overlay !== 'panel') ? miniWindowSize() : contentSize()
-      var key = size[0] + 'x' + size[1]
-      if (key === lastFit) return
-      lastFit = key
-      invoke('resize_window', { width: size[0], height: size[1] }).catch(function (err) {
-        console.error('resize_window', err)
-      })
+    if (!st) return Promise.resolve()
+    if (fitBusy) return fitPending || Promise.resolve()
+    if (fitTimer) return fitWait
+    return new Promise(function (resolve) {
+      fitTimer = setTimeout(function () {
+        var size = (miniOn() && overlay !== 'panel') ? miniWindowSize() : contentSize()
+        var width = Math.min(900, Math.max(120, size[0]))
+        var height = Math.min(900, Math.max(60, size[1]))
+        var key = width + 'x' + height
+        if (key === lastFit) { resolve(); return }
+        fitBusy = true
+        invoke('resize_window', { width: width, height: height }).then(function () {
+          lastFit = key
+        }).catch(function (err) {
+          console.error('resize_window', err)
+        }).finally(function () {
+          fitBusy = false
+          resolve()
+        })
+      }, 100)
     })
   }
 
@@ -838,11 +975,27 @@
   }
 
   function pushSettings(next) {
-    return invoke('update_settings', { settings: next }).then(function (snapshot) {
+    st.settings = next
+    pendingSettings = next
+    idleField.hidden = !next.smartAway
+    render()
+    flushSettings()
+  }
+
+  function flushSettings() {
+    if (settingsBusy || !pendingSettings) return
+    var next = pendingSettings
+    pendingSettings = null
+    settingsBusy = true
+    invoke('update_settings', { settings: next }).then(function (snapshot) {
+      if (pendingSettings) snapshot.settings = pendingSettings
       st = snapshot
-      render()
     }).catch(function (err) {
       console.error('update_settings', err)
+    }).finally(function () {
+      settingsBusy = false
+      render()
+      flushSettings()
     })
   }
 
@@ -855,6 +1008,7 @@
   }
 
   window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true })
+  window.addEventListener('resize', fit)
 
   // ---------- 交互 ----------
 
@@ -880,6 +1034,11 @@
     call('pause_today')
   })
 
+  shadow.getElementById('cupDrink').addEventListener('click', function () {
+    hideCupCard()
+    call('drink')
+  })
+  shadow.getElementById('cupGotIt').addEventListener('click', hideCupCard)
   shadow.getElementById('panelClose').addEventListener('click', closePanel)
   resumeBtn.addEventListener('click', function () { call('resume') })
   ;[menuBtn, miniGear].forEach(function (button) {
@@ -892,8 +1051,17 @@
 
   miniBtn.addEventListener('click', function (event) {
     event.stopPropagation()
-    closePanel()
+    closeOverlays()
     toggleMini(true)
+  })
+
+  closeBtn.addEventListener('click', function (event) {
+    event.stopPropagation()
+    closeOverlays()
+    // 行为（隐藏/退出）由后端按设置决定；× 不假设结果。
+    invoke('close_from_button', {}).catch(function (err) {
+      console.error('close_from_button', err)
+    })
   })
 
   miniRestore.addEventListener('click', function (event) {
@@ -905,6 +1073,7 @@
     if (event.key !== 'Escape') return
     if (overlay === 'panel') { closePanel(); return }
     if (overlay === 'card') hideCard()
+    if (overlay === 'cup') hideCupCard()
   })
 
   document.addEventListener('pointerdown', function (event) {
@@ -943,8 +1112,7 @@
     if (event && Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) >= 4) return
     if (Date.now() < swallowPetClickUntil) return
     if (!st || !st.runtime.pcOn || st.runtime.away) return
-    hideCard()
-    closePanel()
+    closeOverlays()
     holdPose('leaving', 1200)
     call('away')
   })
@@ -960,8 +1128,7 @@
   pc.addEventListener('click', function (event) {
     event.stopPropagation()
     if (!st) return
-    hideCard()
-    closePanel()
+    closeOverlays()
     call('power', { on: !st.runtime.pcOn })
   })
   chair.addEventListener('click', function (event) {
@@ -995,14 +1162,19 @@
       lang: fields.lang.value,
       interval: clampInt(fields.interval.value, 5, 180, 30),
       sound: fields.sound.checked,
+      volume: clampInt(fields.volume.value, 0, 100, 70),
       waterOn: fields.waterOn.checked,
       waterGoal: clampInt(fields.waterGoal.value, 1, 20, 8),
       showWork: fields.showWork.checked,
-      autoStart: fields.autoStart.checked
+      autoStart: fields.autoStart.checked,
+      smartAway: fields.smartAway.checked,
+      awayIdleMinutes: clampInt(fields.awayIdle.value, 1, 10, 2),
+      closeAction: fields.closeAction.value === 'quit' ? 'quit' : 'hide',
+      fullscreenDnd: fields.fullscreenDnd.checked
     })
   }
 
-  ;['lang', 'interval', 'sound', 'waterOn', 'waterGoal', 'showWork', 'autoStart'].forEach(function (key) {
+  ;['lang', 'interval', 'sound', 'waterOn', 'waterGoal', 'showWork', 'autoStart', 'smartAway', 'awayIdle', 'closeAction', 'fullscreenDnd'].forEach(function (key) {
     fields[key].addEventListener('change', function () {
       if (!st) return
       pushSettings(readForm())
@@ -1011,17 +1183,26 @@
 
   fields.volume.addEventListener('input', function () {
     if (!st) return
+    volumeVal.textContent = fields.volume.value + '%'
     pushSettings(Object.assign({}, st.settings, { volume: clampInt(fields.volume.value, 0, 100, 70) }))
   })
   fields.volume.addEventListener('change', function () { playChime() })
 
+  fields.bgOpacity.addEventListener('input', function () {
+    if (!st) return
+    bgOpacityVal.textContent = fields.bgOpacity.value + '%'
+    pushSettings(Object.assign({}, st.settings, { bgOpacity: clampInt(fields.bgOpacity.value, 0, 100, 50) }))
+  })
+
   fields.scale.addEventListener('input', function () {
     if (!st) return
+    scaleVal.textContent = fields.scale.value + '%'
     pushSettings(Object.assign({}, st.settings, { scale: clampInt(fields.scale.value, 50, 300, 100) / 100 }))
   })
 
   fields.font.addEventListener('input', function () {
     if (!st) return
+    fontVal.textContent = fields.font.value + 'px'
     pushSettings(Object.assign({}, st.settings, { uiFont: clampInt(fields.font.value, 20, 48, 32) }))
   })
 
@@ -1041,13 +1222,17 @@
       showCard()
     } else if (kind === 'ReminderHide') {
       hideCard()
+      hideCupCard()
     } else if (kind === 'CupFull' || kind === 'CupRetry') {
-      playChime()
+      showCupCard()
     }
   }
 
   listen('state-changed', function (event) {
+    var settings = st && st.settings
     st = event.payload
+    // 拖动时旧请求的快照不能覆盖本地最新值。
+    if (settingsBusy && settings) st.settings = settings
     render()
   })
 

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>本周小结 / This week</title>
+  <style>
+    * { box-sizing: border-box }
+    html, body { margin: 0; min-height: 100%; background: #f5f6f8 }
+    body { color: #1f2430; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif }
+    main { padding: 22px 24px 18px }
+    h1 { margin: 0 0 18px; font-size: 22px; font-weight: 600 }
+    h2 { margin: 20px 0 10px; font-size: 16px; font-weight: 600 }
+    .stats { display: flex; gap: 12px }
+    .stat { flex: 1; padding: 12px 14px; border: 1px solid #e6e8f0; border-radius: 12px; background: #fff }
+    .stat span { display: block; color: #7b8496; font-size: 13px }
+    .stat b { display: block; margin-top: 4px; color: #4f7fe0; font-size: 22px; font-variant-numeric: tabular-nums }
+    .hint { margin: 8px 0 0; color: #98a2b3; font-size: 12px }
+    table { width: 100%; border-collapse: collapse; overflow: hidden; border: 1px solid #e6e8f0; border-radius: 12px; background: #fff }
+    th, td { padding: 10px 8px; text-align: right; border-bottom: 1px solid #edf0f5 }
+    th { color: #7b8496; font-size: 12px; font-weight: 500 }
+    td:first-child, th:first-child { text-align: left; padding-left: 12px }
+    td:last-child, th:last-child { padding-right: 12px }
+    tr:last-child td { border-bottom: 0 }
+    tr.today td { background: #f0f5ff; font-weight: 600 }
+    .met { color: #4f9b75 }
+    .error { margin: 0; color: #b3423a }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #141821 }
+      body { color: #e7eaf3 }
+      .stat, table { border-color: #2b3247; background: #1c2130 }
+      th { color: #98a2b3 }
+      th, td { border-bottom-color: #2b3247 }
+      tr.today td { background: #252f46 }
+      .hint { color: #7b8496 }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">本周小结</h1>
+    <div class="stats">
+      <div class="stat"><span id="streakLabel">连续达标</span><b id="streak">0</b></div>
+      <div class="stat"><span id="workLabel">本周总在座</span><b id="work">0 分钟</b></div>
+    </div>
+    <h2 id="waterTitle">每日喝水</h2>
+    <p class="hint" id="goal"></p>
+    <table>
+      <thead><tr><th id="dateHead">日期</th><th id="waterHead">喝水杯数</th><th id="workHead">在座时长</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="hint" id="error"></p>
+  </main>
+  <script>
+    (function () {
+      'use strict'
+      var invoke = window.__TAURI__.core.invoke
+      function text(id, value) { document.getElementById(id).textContent = value }
+      function duration(ms, zh) {
+        var minutes = Math.floor(ms / 60000)
+        var hours = Math.floor(minutes / 60)
+        if (hours) return zh ? hours + ' 小时 ' + (minutes % 60) + ' 分' : hours + 'h ' + (minutes % 60) + 'm'
+        return zh ? minutes + ' 分钟' : minutes + ' min'
+      }
+      function language(value) {
+        if (value === 'zh' || value === 'en') return value
+        return String(navigator.language || 'en').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en'
+      }
+      invoke('history_report').then(function (report) {
+        var zh = language(report.lang) === 'zh'
+        document.documentElement.lang = zh ? 'zh-CN' : 'en'
+        text('title', zh ? '本周小结' : 'This week')
+        text('streakLabel', zh ? '连续达标' : 'Goal streak')
+        text('workLabel', zh ? '本周总在座' : 'Week at desk')
+        text('waterTitle', zh ? '每日喝水' : 'Daily water')
+        text('dateHead', zh ? '日期' : 'Date')
+        text('waterHead', zh ? '喝水杯数' : 'Cups')
+        text('workHead', zh ? '在座时长' : 'At desk')
+        text('streak', report.streakDays + (zh ? ' 天' : ' days'))
+        text('work', duration(report.weekTotalWorkedMs, zh))
+        text('goal', zh ? '达标线：每天 ' + report.goal + ' 杯；周一到今天，今天实时更新' : 'Goal: ' + report.goal + ' cups/day; Monday to today, updated live')
+        var rows = document.getElementById('rows')
+        report.week.forEach(function (day, index) {
+          var row = document.createElement('tr')
+          if (index === report.week.length - 1) row.className = 'today'
+          var date = document.createElement('td')
+          var parts = day.dayKey.split('-')
+          date.textContent = parts.length === 3 ? parts[1] + '/' + parts[2] : day.dayKey
+          var water = document.createElement('td')
+          water.textContent = day.drinks + ' / ' + report.goal
+          if (day.drinks >= report.goal) water.className = 'met'
+          var work = document.createElement('td')
+          work.textContent = duration(day.workedMs, zh)
+          row.appendChild(date)
+          row.appendChild(water)
+          row.appendChild(work)
+          rows.appendChild(row)
+        })
+      }).catch(function (error) {
+        text('error', '无法读取小结 / Unable to load report: ' + error)
+      })
+    })()
+  </script>
+</body>
+</html>

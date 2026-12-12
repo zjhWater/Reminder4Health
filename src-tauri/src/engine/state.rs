@@ -29,6 +29,14 @@ fn default_water_goal() -> u32 {
     8
 }
 
+fn default_bg_opacity() -> u32 {
+    50
+}
+
+fn default_away_idle_minutes() -> u32 {
+    2
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Lang {
@@ -36,6 +44,15 @@ pub enum Lang {
     Auto,
     Zh,
     En,
+}
+
+/// 悬停 × 按钮的行为：隐藏到托盘（默认，防误触退出）或直接退出程序。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum CloseAction {
+    #[default]
+    Hide,
+    Quit,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -62,6 +79,21 @@ pub struct Settings {
     /// Launch the widget when the user logs in. Off by default.
     #[serde(default)]
     pub auto_start: bool,
+    /// 完整模式场景底板透明度 0–100，0 = 纯透明；迷你杯排不加背景。
+    #[serde(default = "default_bg_opacity")]
+    pub bg_opacity: u32,
+    /// 智能休息检测开关：空闲超阈值自动离座。
+    #[serde(default = "default_true")]
+    pub smart_away: bool,
+    /// 空闲离座阈值（分钟），1–10。
+    #[serde(default = "default_away_idle_minutes")]
+    pub away_idle_minutes: u32,
+    /// 悬停 × 按钮行为：隐藏到托盘或退出程序。
+    #[serde(default)]
+    pub close_action: CloseAction,
+    /// 全屏应用在前台时不弹卡片、不发通知、不响提示音。
+    #[serde(default = "default_true")]
+    pub fullscreen_dnd: bool,
 }
 
 impl Default for Settings {
@@ -77,6 +109,11 @@ impl Default for Settings {
             show_work: true,
             lang: Lang::Auto,
             auto_start: false,
+            bg_opacity: 50,
+            smart_away: true,
+            away_idle_minutes: 2,
+            close_action: CloseAction::Hide,
+            fullscreen_dnd: true,
         }
     }
 }
@@ -91,7 +128,16 @@ impl Settings {
         }
         self.scale = self.scale.clamp(0.5, 3.0);
         self.ui_font = self.ui_font.clamp(12, 72);
+        self.bg_opacity = self.bg_opacity.min(100);
+        self.away_idle_minutes = self.away_idle_minutes.clamp(1, 10);
     }
+}
+
+/// 键鼠空闲时长和会话锁定状态；由主进程采样，测试直接注入。
+#[derive(Debug, Clone, Copy)]
+pub struct InputActivity {
+    pub idle_ms: u32,
+    pub locked: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -107,6 +153,9 @@ pub struct DayState {
     pub worked_ms: i64,
     #[serde(default)]
     pub full_since: Option<i64>,
+    /// 已确认“我站起来了”的次数，用于每日聚合。
+    #[serde(default)]
+    pub stand_acks: u32,
 }
 
 impl DayState {
@@ -117,6 +166,7 @@ impl DayState {
             water_ms: 0,
             worked_ms: 0,
             full_since: None,
+            stand_acks: 0,
         }
     }
 }
@@ -134,6 +184,9 @@ pub struct RuntimeState {
     pub pc_on: bool,
     #[serde(default)]
     pub away: bool,
+    /// 仅标记离座来源，不另设状态机；重启后仍可自动恢复。
+    #[serde(default)]
+    pub auto_away: bool,
     #[serde(default)]
     pub off_work: bool,
     #[serde(default)]
@@ -152,6 +205,26 @@ pub struct Pos {
     pub y: i32,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DayRecord {
+    pub day_key: String,
+    pub worked_ms: i64,
+    pub drinks: u32,
+    pub stand_acks: u32,
+}
+
+impl DayRecord {
+    pub fn from_day(day: &DayState) -> Self {
+        Self {
+            day_key: day.day_key.clone(),
+            worked_ms: day.worked_ms,
+            drinks: day.drinks,
+            stand_acks: day.stand_acks,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PersistedState {
@@ -163,6 +236,9 @@ pub struct PersistedState {
     pub runtime: RuntimeState,
     #[serde(default)]
     pub pos: Option<Pos>,
+    /// 仅保存每天总量：在座时长、喝水杯数、站立确认次数。
+    #[serde(default)]
+    pub history: Vec<DayRecord>,
 }
 
 #[cfg(test)]
@@ -170,12 +246,53 @@ mod tests {
     use super::*;
 
     #[test]
+    fn close_action_defaults_to_hide_and_roundtrips() {
+        let settings = Settings::default();
+        assert_eq!(settings.close_action, CloseAction::Hide);
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains("\"closeAction\":\"hide\""));
+        let restored: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored.close_action, CloseAction::Hide);
+        let quit: Settings =
+            serde_json::from_str(r#"{"closeAction":"quit"}"#).unwrap();
+        assert_eq!(quit.close_action, CloseAction::Quit);
+        // 旧存档没有该字段时使用默认隐藏。
+        let legacy: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(legacy.close_action, CloseAction::Hide);
+    }
+
+    #[test]
     fn legacy_settings_without_autostart_defaults_off() {
         let json = r#"{"interval":45,"sound":false,"volume":50,"scale":1.5,"uiFont":28,"waterOn":true,"waterGoal":6,"showWork":false,"lang":"zh"}"#;
         let settings: Settings = serde_json::from_str(json).expect("legacy settings parse");
         assert!(!settings.auto_start);
+        assert_eq!(settings.bg_opacity, 50);
+        assert!(settings.smart_away);
+        assert_eq!(settings.away_idle_minutes, 2);
         assert_eq!(settings.interval, 45);
         assert_eq!(settings.lang, Lang::Zh);
+    }
+
+    #[test]
+    fn appearance_and_idle_settings_roundtrip_and_normalize() {
+        let mut settings: Settings =
+            serde_json::from_str(r#"{"bgOpacity":101,"smartAway":false,"awayIdleMinutes":0}"#)
+                .unwrap();
+        settings.normalize();
+        assert_eq!(settings.bg_opacity, 100);
+        assert_eq!(settings.away_idle_minutes, 1);
+        assert!(!settings.smart_away);
+        settings.bg_opacity = 0;
+        settings.away_idle_minutes = 99;
+        settings.normalize();
+        assert_eq!(settings.bg_opacity, 0);
+        assert_eq!(settings.away_idle_minutes, 10);
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains("\"bgOpacity\":0"));
+        assert!(json.contains("\"smartAway\":false"));
+        assert!(json.contains("\"awayIdleMinutes\":10"));
+        let restored: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored, settings);
     }
 
     #[test]

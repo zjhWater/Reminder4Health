@@ -524,6 +524,7 @@
   var hideTimer = null
   var lastFit = ''
   var fitTimer = null
+  var fitPromise = null      // 当前进行中的 fit Promise（含 debounce 与 resize）
   var fitBusy = false
   var fitShowPanel = false   // 打开设置时挂起显示，等目标尺寸的 resize 真正完成后再亮出来
   var panelWindowSize = null
@@ -940,15 +941,19 @@
   // fit 返回 Promise：合并高频调用并串行 resize；等待期间新的 fit 调用共享同一个 Promise
   function fit() {
     if (!st) return Promise.resolve()
-    if (fitBusy) return fitPending || Promise.resolve()
-    if (fitTimer) return fitWait
-    return new Promise(function (resolve) {
+    if (fitPromise) return fitPromise
+    fitPromise = new Promise(function (resolve) {
       fitTimer = setTimeout(function () {
+        fitTimer = null
         var size = (miniOn() && overlay !== 'panel') ? miniWindowSize() : contentSize()
         var width = Math.min(900, Math.max(120, size[0]))
         var height = Math.min(900, Math.max(60, size[1]))
         var key = width + 'x' + height
-        if (key === lastFit) { resolve(); return }
+        if (key === lastFit) {
+          fitPromise = null
+          resolve()
+          return
+        }
         fitBusy = true
         invoke('resize_window', { width: width, height: height }).then(function () {
           lastFit = key
@@ -956,10 +961,13 @@
           console.error('resize_window', err)
         }).finally(function () {
           fitBusy = false
+          fitPromise = null
           resolve()
+          fit()
         })
       }, 100)
     })
+    return fitPromise
   }
 
   // ---------- 命令 ----------

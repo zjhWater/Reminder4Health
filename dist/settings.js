@@ -194,10 +194,20 @@
     render()
   })
 
+  function loadState() {
+    invoke('get_state').then(function (snapshot) {
+      st = snapshot
+      render()
+    }).catch(function (err) {
+      console.error('get_state', err)
+    })
+  }
+  window.addEventListener('app-page-loaded', loadState)
+  // 配置窗口随应用启动提前加载；状态注册完成前先静默等待页面加载事件。
   invoke('get_state').then(function (snapshot) {
-    st = snapshot
-    render()
-  }).catch(function (err) {
-    console.error('get_state', err)
-  })
+    if (!st) {
+      st = snapshot
+      render()
+    }
+  }).catch(function () {})
 })()

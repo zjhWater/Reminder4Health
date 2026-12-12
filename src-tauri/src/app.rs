@@ -6,7 +6,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    WindowEvent,
 };
 use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 
@@ -59,6 +59,12 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_notification::init())
+        .on_page_load(|window, payload| {
+            // 配置窗口在 setup 状态注册前可能已开始加载；页面加载完成后再初始化。
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                let _ = window.eval("window.dispatchEvent(new Event('app-page-loaded'))");
+            }
+        })
         .setup(|app| {
             // 隔离存档：仅当显式设置环境变量时启用，便于 UI/勿扰冒烟测试，
             // 不污染真实 %APPDATA%\Reminder4Health\state.json。默认行为不变。
@@ -94,33 +100,42 @@ pub fn run() {
                     persist_pos(app.handle(), &window, corner);
                 }
             }
-            if let Err(err) = apply_autostart(app.handle(), snapshot.settings.auto_start) {
-                eprintln!("[reminder4health] autostart sync failed: {err}");
+            // 隔离测试实例不读写日常自启注册表。
+            if std::env::var_os("REMINDER4HEALTH_STATE").is_none() {
+                if let Err(err) = apply_autostart(app.handle(), snapshot.settings.auto_start) {
+                    eprintln!("[reminder4health] autostart sync failed: {err}");
+                }
             }
             build_tray(app.handle())?;
             configure_notifications(app.handle());
             spawn_ticker(app.handle().clone());
             Ok(())
         })
-        .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } => {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-            WindowEvent::Moved(pos) => {
-                if moved_persist_suppressed() {
-                    return;
+        .on_window_event(|window, event| {
+            match event {
+                // 配置窗口常驻：所有窗口关闭都转为隐藏，避免销毁后无法重新打开。
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = window.hide();
                 }
-                let app = window.app_handle();
-                let Some(webview) = app.get_webview_window("main") else {
-                    return;
-                };
-                if let Ok(size) = webview.outer_size() {
-                    let corner = (pos.x + size.width as i32, pos.y + size.height as i32);
-                    persist_pos(app, &webview, corner);
+                WindowEvent::Moved(pos) => {
+                    if window.label() != "main" {
+                        return;
+                    }
+                    if moved_persist_suppressed() {
+                        return;
+                    }
+                    let app = window.app_handle();
+                    let Some(webview) = app.get_webview_window("main") else {
+                        return;
+                    };
+                    if let Ok(size) = webview.outer_size() {
+                        let corner = (pos.x + size.width as i32, pos.y + size.height as i32);
+                        persist_pos(app, &webview, corner);
+                    }
                 }
+                _ => {}
             }
-            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_state,
@@ -274,21 +289,6 @@ fn show_summary(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("summary") {
         let _ = window.show();
         let _ = window.set_focus();
-        return;
-    }
-    if let Err(err) = WebviewWindowBuilder::new(
-        app,
-        "summary",
-        tauri::WebviewUrl::App("summary.html".into()),
-    )
-        .title("本周小结 / This week")
-        .inner_size(460.0, 480.0)
-        .resizable(false)
-        .maximizable(false)
-        .always_on_top(true)
-        .build()
-    {
-        eprintln!("[reminder4health] summary window failed: {err}");
     }
 }
 
@@ -326,26 +326,25 @@ fn open_settings(app: AppHandle) -> Result<(), String> {
     } else {
         (pos.x, (pos.y - ph - gap).max(wa.position.y))
     };
-    WebviewWindowBuilder::new(
-        &app,
-        "settings",
-        tauri::WebviewUrl::App("settings.html".into()),
-    )
-    .title("设置 / Settings")
-    .inner_size(panel_w, panel_h)
-    .position(x as f64 / scale, y as f64 / scale)
-    .resizable(false)
-    .maximizable(false)
-    .always_on_top(true)
-    .build()
-    .map_err(|e| e.to_string())?;
+    // 在配置中创建隐藏窗口，运行时只显示、定位和聚焦，避免动态 WebView2 初始化卡住。
+    let window = app
+        .get_webview_window("settings")
+        .ok_or_else(|| "settings window not found".to_string())?;
+    window
+        .set_position(tauri::LogicalPosition::new(
+            x as f64 / scale,
+            y as f64 / scale,
+        ))
+        .map_err(|e| e.to_string())?;
+    window.show().map_err(|e| e.to_string())?;
+    window.set_focus().map_err(|e| e.to_string())?;
     Ok(())
 }
 
 #[tauri::command]
 fn close_settings(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("settings") {
-        let _ = window.close();
+        let _ = window.hide();
     }
     Ok(())
 }

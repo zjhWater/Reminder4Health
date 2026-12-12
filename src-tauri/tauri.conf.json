@@ -10,6 +10,28 @@
     "withGlobalTauri": true,
     "windows": [
       {
+        "label": "settings",
+        "title": "设置 / Settings",
+        "url": "settings.html",
+        "width": 380,
+        "height": 560,
+        "visible": false,
+        "resizable": false,
+        "maximizable": false,
+        "alwaysOnTop": true
+      },
+      {
+        "label": "summary",
+        "title": "本周小结 / This week",
+        "url": "summary.html",
+        "width": 460,
+        "height": 480,
+        "visible": false,
+        "resizable": false,
+        "maximizable": false,
+        "alwaysOnTop": true
+      },
+      {
         "label": "main",
         "title": "Reminder4Health",
         "width": 320,

@@ -65,39 +65,44 @@
         if (value === 'zh' || value === 'en') return value
         return String(navigator.language || 'en').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en'
       }
-      invoke('history_report').then(function (report) {
-        var zh = language(report.lang) === 'zh'
-        document.documentElement.lang = zh ? 'zh-CN' : 'en'
-        text('title', zh ? '本周小结' : 'This week')
-        text('streakLabel', zh ? '连续达标' : 'Goal streak')
-        text('workLabel', zh ? '本周总在座' : 'Week at desk')
-        text('waterTitle', zh ? '每日喝水' : 'Daily water')
-        text('dateHead', zh ? '日期' : 'Date')
-        text('waterHead', zh ? '喝水杯数' : 'Cups')
-        text('workHead', zh ? '在座时长' : 'At desk')
-        text('streak', report.streakDays + (zh ? ' 天' : ' days'))
-        text('work', duration(report.weekTotalWorkedMs, zh))
-        text('goal', zh ? '达标线：每天 ' + report.goal + ' 杯；周一到今天，今天实时更新' : 'Goal: ' + report.goal + ' cups/day; Monday to today, updated live')
-        var rows = document.getElementById('rows')
-        report.week.forEach(function (day, index) {
-          var row = document.createElement('tr')
-          if (index === report.week.length - 1) row.className = 'today'
-          var date = document.createElement('td')
-          var parts = day.dayKey.split('-')
-          date.textContent = parts.length === 3 ? parts[1] + '/' + parts[2] : day.dayKey
-          var water = document.createElement('td')
-          water.textContent = day.drinks + ' / ' + report.goal
-          if (day.drinks >= report.goal) water.className = 'met'
-          var work = document.createElement('td')
-          work.textContent = duration(day.workedMs, zh)
-          row.appendChild(date)
-          row.appendChild(water)
-          row.appendChild(work)
-          rows.appendChild(row)
+      function load() {
+        invoke('history_report').then(function (report) {
+          var zh = language(report.lang) === 'zh'
+          document.documentElement.lang = zh ? 'zh-CN' : 'en'
+          text('title', zh ? '本周小结' : 'This week')
+          text('streakLabel', zh ? '连续达标' : 'Goal streak')
+          text('workLabel', zh ? '本周总在座' : 'Week at desk')
+          text('waterTitle', zh ? '每日喝水' : 'Daily water')
+          text('dateHead', zh ? '日期' : 'Date')
+          text('waterHead', zh ? '喝水杯数' : 'Cups')
+          text('workHead', zh ? '在座时长' : 'At desk')
+          text('streak', report.streakDays + (zh ? ' 天' : ' days'))
+          text('work', duration(report.weekTotalWorkedMs, zh))
+          text('goal', zh ? '达标线：每天 ' + report.goal + ' 杯；周一到今天，今天实时更新' : 'Goal: ' + report.goal + ' cups/day; Monday to today, updated live')
+          var rows = document.getElementById('rows')
+          report.week.forEach(function (day, index) {
+            var row = document.createElement('tr')
+            if (index === report.week.length - 1) row.className = 'today'
+            var date = document.createElement('td')
+            var parts = day.dayKey.split('-')
+            date.textContent = parts.length === 3 ? parts[1] + '/' + parts[2] : day.dayKey
+            var water = document.createElement('td')
+            water.textContent = day.drinks + ' / ' + report.goal
+            if (day.drinks >= report.goal) water.className = 'met'
+            var work = document.createElement('td')
+            work.textContent = duration(day.workedMs, zh)
+            row.appendChild(date)
+            row.appendChild(water)
+            row.appendChild(work)
+            rows.appendChild(row)
+          })
+        }).catch(function (error) {
+          text('error', '无法读取小结 / Unable to load report: ' + error)
         })
-      }).catch(function (error) {
-        text('error', '无法读取小结 / Unable to load report: ' + error)
-      })
+      }
+      // 小结窗口随应用启动提前加载；状态就绪后再读取报告。
+      window.addEventListener('app-page-loaded', function () { load() })
+      load()
     })()
   </script>
 </body>

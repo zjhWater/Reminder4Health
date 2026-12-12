@@ -137,7 +137,9 @@ pub fn run() {
             set_mini,
             close_from_button,
             resize_window,
-            history_report
+            history_report,
+            open_settings,
+            close_settings
         ])
         .run(tauri::generate_context!())
         .expect("failed to run reminder4health");
@@ -288,6 +290,64 @@ fn show_summary(app: &AppHandle) {
     {
         eprintln!("[reminder4health] summary window failed: {err}");
     }
+}
+
+/// 打开设置面板：独立窗口，定位在挂件旁边的空余位置，不遮挡挂件。
+#[tauri::command]
+fn open_settings(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("settings") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    let main = app
+        .get_webview_window("main")
+        .ok_or_else(|| "main window not found".to_string())?;
+    let pos = main.outer_position().map_err(|e| e.to_string())?;
+    let size = main.outer_size().map_err(|e| e.to_string())?;
+    let monitor = main
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .or(main.primary_monitor().map_err(|e| e.to_string())?)
+        .ok_or_else(|| "no monitor".to_string())?;
+    let wa = monitor.work_area();
+    let scale = monitor.scale_factor();
+    // 面板逻辑尺寸
+    let panel_w = 380.0;
+    let panel_h = 560.0;
+    let pw = (panel_w * scale).round() as i32;
+    let ph = (panel_h * scale).round() as i32;
+    // 优先放挂件左侧；左侧空间不足则放右侧；再不足则放上方。
+    let gap = (12.0 * scale).round() as i32;
+    let (x, y) = if pos.x - pw - gap >= wa.position.x {
+        (pos.x - pw - gap, pos.y)
+    } else if pos.x + size.width as i32 + pw + gap <= wa.position.x + wa.size.width as i32 {
+        (pos.x + size.width as i32 + gap, pos.y)
+    } else {
+        (pos.x, (pos.y - ph - gap).max(wa.position.y))
+    };
+    WebviewWindowBuilder::new(
+        &app,
+        "settings",
+        tauri::WebviewUrl::App("settings.html".into()),
+    )
+    .title("设置 / Settings")
+    .inner_size(panel_w, panel_h)
+    .position(x as f64 / scale, y as f64 / scale)
+    .resizable(false)
+    .maximizable(false)
+    .always_on_top(true)
+    .build()
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn close_settings(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("settings") {
+        let _ = window.close();
+    }
+    Ok(())
 }
 
 fn toggle_pause(app: &AppHandle) {

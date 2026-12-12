@@ -282,28 +282,6 @@
     '.field input,.field select{background:#232a3a;border-color:#333b52;color:#e7eaf3}.hint{color:#7b8496}}',
     '</style>',
     '<div class="stack" id="stack">',
-    '  <section class="panel" id="panel" hidden>',
-    '    <div class="card-top"><span class="tag" data-i18n="tagSettings">设置</span><button class="icon" id="panelClose" title="关闭" data-i18n-title="close">✕</button></div>',
-    '    <label class="field"><span data-i18n="lang">语言</span><select id="fLang"><option value="auto" data-i18n="langAuto">跟随系统</option><option value="zh">中文</option><option value="en">English</option></select></label>',
-    '    <div class="stat" id="statWork"><span data-i18n="statWork">今日工作</span><b id="statWorkVal">0 分钟</b></div>',
-    '    <label class="field"><span data-i18n="interval">提醒间隔</span><input id="fInterval" type="number" min="5" max="180" step="5"><em data-i18n="unitMinute">分钟</em></label>',
-    '    <label class="field"><span data-i18n="sound">提示音</span><input id="fSound" type="checkbox"></label>',
-    '    <label class="field"><span data-i18n="volume">提示音量</span><input id="fVolume" type="range" min="0" max="100" step="5"><em class="scaleval" id="fVolumeVal">70%</em></label>',
-    '    <label class="field"><span data-i18n="waterOn">喝水提醒</span><input id="fWaterOn" type="checkbox"><b class="drinkcount" id="drinkCount">0</b><em>/</em><input id="fWaterGoal" type="number" min="1" max="20" step="1"><em data-i18n="unitCup">杯</em></label>',
-    '    <label class="field"><span data-i18n="workRecord">工作记录</span><input id="fShowWork" type="checkbox"><em data-i18n="workRecordAuto">累计开机且在座的时长</em></label>',
-    '    <label class="field"><span data-i18n="autoStart">开机自启</span><input id="fAutoStart" type="checkbox"></label>',
-    '    <label class="field"><span data-i18n="bgOpacity">背景透明度</span><input id="fBgOpacity" type="range" min="0" max="100" step="1"><em class="scaleval" id="fBgOpacityVal">50%</em></label>',
-    '    <label class="field"><span data-i18n="smartAway">智能休息</span><input id="fSmartAway" type="checkbox"></label>',
-    '    <label class="field" id="idleField"><span data-i18n="awayIdle">空闲阈值</span><input id="fAwayIdle" type="number" min="1" max="10" step="1"><em data-i18n="unitMinute">分钟</em></label>',
-    '    <p class="hint" data-i18n="smartAwayHint">空闲后自动离座，新输入自动回来；锁屏期间不计时</p>',
-    '    <label class="field"><span data-i18n="fullscreenDnd">全屏时勿扰</span><input id="fFullscreenDnd" type="checkbox"></label>',
-    '    <p class="hint" data-i18n="fullscreenHint">全屏时不弹卡片、不发通知、不响提示音；退出全屏后各补一次提醒</p>',
-    '    <label class="field"><span data-i18n="closeAction">× 按钮</span><select id="fCloseAction"><option value="hide" data-i18n="closeHide">隐藏到托盘</option><option value="quit" data-i18n="closeQuit">退出程序</option></select></label>',
-    '    <label class="field"><span data-i18n="size">画面大小</span><input id="fScale" type="range" min="50" max="300" step="5"><em class="scaleval" id="fScaleVal">100%</em></label>',
-    '    <label class="field"><span data-i18n="fontSize">角标字号</span><input id="fFont" type="range" min="20" max="48" step="2"><em class="scaleval" id="fFontVal">32px</em></label>',
-    '    <div class="row"><button class="ghost" id="resumeBtn" hidden data-i18n="resume">恢复提醒</button></div>',
-    '    <p class="hint" id="hint"></p>',
-    '  </section>',
     '  <section class="card" id="card" hidden>',
     '    <h2 data-i18n="cardTitle">站起来活动活动，喝点水</h2>',
     '    <div class="row actions"><button class="primary" id="ack" data-i18n="ack">我站起来了！</button><button class="ghost" id="snooze" data-i18n="snooze">再过 5 分钟</button>',
@@ -476,8 +454,6 @@
   var badge = shadow.getElementById('badge')
   var card = shadow.getElementById('card')
   var cupCard = shadow.getElementById('cupCard')
-  var panel = shadow.getElementById('panel')
-  var hint = shadow.getElementById('hint')
   var menuBtn = shadow.getElementById('menuBtn')
   var closeBtn = shadow.getElementById('closeBtn')
   var miniBtn = shadow.getElementById('miniBtn')
@@ -485,52 +461,21 @@
   var miniCups = shadow.getElementById('miniCups')
   var miniRestore = shadow.getElementById('miniRestore')
   var miniGear = shadow.getElementById('miniGear')
-  var drinkCount = shadow.getElementById('drinkCount')
-  var statWork = shadow.getElementById('statWork')
-  var statWorkVal = shadow.getElementById('statWorkVal')
   var chair = shadow.getElementById('chair')
   var pc = shadow.getElementById('pc')
   var cup = shadow.getElementById('cup')
   var cupWater = shadow.getElementById('cupWater')
-  var resumeBtn = shadow.getElementById('resumeBtn')
-
-  var fields = {
-    lang: shadow.getElementById('fLang'),
-    interval: shadow.getElementById('fInterval'),
-    sound: shadow.getElementById('fSound'),
-    volume: shadow.getElementById('fVolume'),
-    waterOn: shadow.getElementById('fWaterOn'),
-    waterGoal: shadow.getElementById('fWaterGoal'),
-    showWork: shadow.getElementById('fShowWork'),
-    autoStart: shadow.getElementById('fAutoStart'),
-    bgOpacity: shadow.getElementById('fBgOpacity'),
-    smartAway: shadow.getElementById('fSmartAway'),
-    fullscreenDnd: shadow.getElementById('fFullscreenDnd'),
-    awayIdle: shadow.getElementById('fAwayIdle'),
-    closeAction: shadow.getElementById('fCloseAction'),
-    scale: shadow.getElementById('fScale'),
-    font: shadow.getElementById('fFont')
-  }
-  var scaleVal = shadow.getElementById('fScaleVal')
-  var volumeVal = shadow.getElementById('fVolumeVal')
-  var fontVal = shadow.getElementById('fFontVal')
-  var bgOpacityVal = shadow.getElementById('fBgOpacityVal')
-  var idleField = shadow.getElementById('idleField')
 
   var st = null
   var mode = 'boot'
-  var overlay = null          // 'card' | 'cup' | 'panel' | null
+  var overlay = null          // 'card' | 'cup' | null
   var posePin = null          // { name, until } local transition animation
   var hideTimer = null
   var lastFit = ''
   var fitTimer = null
   var fitPromise = null      // 当前进行中的 fit Promise（含 debounce 与 resize）
   var fitBusy = false
-  var fitShowPanel = false   // 打开设置时挂起显示，等目标尺寸的 resize 真正完成后再亮出来
-  var panelWindowSize = null
   var swallowPetClickUntil = 0
-  var settingsBusy = false
-  var pendingSettings = null
 
   function clampInt(value, min, max, fallback) {
     var n = Number(value)
@@ -655,12 +600,6 @@
     cupWater.style.opacity = level <= 0.001 ? '0' : '1'
   }
 
-  function renderStats() {
-    statWork.hidden = !st.settings.showWork
-    statWorkVal.textContent = fmtDuration(st.day.workedMs)
-    drinkCount.textContent = String(st.day.drinks)
-  }
-
   function renderBadge() {
     var rt = st.runtime
     var text
@@ -678,44 +617,6 @@
     else if (rt.nextDueAt) title = t('titleNext')(clockText(rt.nextDueAt))
     else title = t('titleIdle')
     pet.title = title + waterSuffix()
-
-    if (overlay !== 'panel') return
-    renderStats()
-    if (rt.away) hint.textContent = t('hintAway')
-    else if (!rt.pcOn) hint.textContent = rt.offWork ? t('hintOffWork') : t('hintOff')
-    else if (paused) hint.textContent = t('hintPaused')
-    else if (rt.nextDueAt) hint.textContent = t('hintNext')(clockText(rt.nextDueAt))
-    else hint.textContent = ''
-    resumeBtn.hidden = !paused || !rt.pcOn
-  }
-
-  function fillForm() {
-    if (!st) return
-    var s = st.settings
-    fields.lang.value = s.lang === 'zh' || s.lang === 'en' ? s.lang : 'auto'
-    fields.interval.value = String(clampInt(s.interval, 5, 180, 30))
-    fields.sound.checked = !!s.sound
-    fields.volume.value = String(clampInt(s.volume, 0, 100, 70))
-    volumeVal.textContent = clampInt(s.volume, 0, 100, 70) + '%'
-    fields.waterOn.checked = !!s.waterOn
-    fields.waterGoal.value = String(clampInt(s.waterGoal, 1, 20, 8))
-    fields.showWork.checked = !!s.showWork
-    fields.autoStart.checked = !!s.autoStart
-    var pct = Math.round(clampInt(Math.round(s.scale * 100), 50, 300, 100))
-    fields.scale.value = String(pct)
-    scaleVal.textContent = pct + '%'
-    var fontPx = clampInt(s.uiFont, 20, 48, 32)
-    fields.font.value = String(fontPx)
-    fontVal.textContent = fontPx + 'px'
-    var bgOpacity = clampInt(s.bgOpacity, 0, 100, 50)
-    fields.bgOpacity.value = String(bgOpacity)
-    bgOpacityVal.textContent = bgOpacity + '%'
-    fields.smartAway.checked = !!s.smartAway
-    fields.fullscreenDnd.checked = !!s.fullscreenDnd
-    fields.awayIdle.value = String(clampInt(s.awayIdleMinutes, 1, 10, 2))
-    idleField.hidden = !s.smartAway
-    fields.closeAction.value = s.closeAction === 'quit' ? 'quit' : 'hide'
-    renderStats()
   }
 
   function ensureCups(n) {
@@ -795,14 +696,7 @@
     setPose(pose)
 
     renderBadge()
-    if (overlay === 'panel' && !isEditing()) fillForm()
     fit()
-  }
-
-  function isEditing() {
-    var active = shadow.activeElement
-    if (!active || !active.tagName) return false
-    return active.tagName === 'INPUT' || active.tagName === 'SELECT'
   }
 
   function holdPose(name, ms) {
@@ -880,40 +774,16 @@
     if (!st) return
     hideCard()
     hideCupCard()
-    overlay = 'panel'
-    fillForm()
-    // 面板是 position:fixed 且默认 hidden，scrollHeight 为 0；max-height 又受挂件小窗口钳制。
-    // 临时 visibility:hidden + 解除 max 约束占位，测出真实内容宽高，再 resize，完成后才显示。
-    panel.style.visibility = 'hidden'
-    panel.style.maxHeight = 'none'
-    panel.style.maxWidth = 'none'
-    panel.hidden = false
-    var w = Math.ceil(panel.getBoundingClientRect().width)
-    var h = Math.ceil(panel.getBoundingClientRect().height)
-    panel.hidden = true
-    panel.style.visibility = ''
-    panel.style.maxHeight = ''
-    panel.style.maxWidth = ''
-    panelWindowSize = [Math.max(356, w + 16), Math.min(900, h + 16)]
-    syncOpenState()
-    renderBadge()
-    fitShowPanel = true
-    fit().then(function () {
-      fitShowPanel = false
-      if (overlay !== 'panel') return
-      panel.hidden = false
-      renderBadge()
-      render()
+    // 设置面板改为独立窗口，在挂件旁边打开，不遮挡挂件。
+    invoke('open_settings').catch(function (err) {
+      console.error('open_settings', err)
     })
   }
 
   function closePanel() {
-    panel.hidden = true
-    panelWindowSize = null
-    fitShowPanel = false
-    if (overlay === 'panel') overlay = null
-    syncOpenState()
-    if (st) render()
+    invoke('close_settings').catch(function (err) {
+      console.error('close_settings', err)
+    })
   }
 
 
@@ -925,8 +795,6 @@
   }
 
   function contentSize() {
-    if (fitShowPanel && panelWindowSize) return panelWindowSize
-    if (overlay === 'panel' && panelWindowSize) return panelWindowSize
     var width = 0
     var nodes = [pet, card, cupCard, miniBar]
     for (var i = 0; i < nodes.length; i++) {
@@ -982,31 +850,6 @@
     })
   }
 
-  function pushSettings(next) {
-    st.settings = next
-    pendingSettings = next
-    idleField.hidden = !next.smartAway
-    render()
-    flushSettings()
-  }
-
-  function flushSettings() {
-    if (settingsBusy || !pendingSettings) return
-    var next = pendingSettings
-    pendingSettings = null
-    settingsBusy = true
-    invoke('update_settings', { settings: next }).then(function (snapshot) {
-      if (pendingSettings) snapshot.settings = pendingSettings
-      st = snapshot
-    }).catch(function (err) {
-      console.error('update_settings', err)
-    }).finally(function () {
-      settingsBusy = false
-      render()
-      flushSettings()
-    })
-  }
-
   function toggleMini(on) {
     lastFit = ''
     call('set_mini', { mini: on }).then(function () {
@@ -1047,13 +890,10 @@
     call('drink')
   })
   shadow.getElementById('cupGotIt').addEventListener('click', hideCupCard)
-  shadow.getElementById('panelClose').addEventListener('click', closePanel)
-  resumeBtn.addEventListener('click', function () { call('resume') })
   ;[menuBtn, miniGear].forEach(function (button) {
     button.addEventListener('click', function (event) {
       event.stopPropagation()
-      if (overlay === 'panel') closePanel()
-      else openPanel()
+      openPanel()
     })
   })
 
@@ -1079,17 +919,12 @@
 
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return
-    if (overlay === 'panel') { closePanel(); return }
     if (overlay === 'card') hideCard()
     if (overlay === 'cup') hideCupCard()
   })
 
   document.addEventListener('pointerdown', function (event) {
-    if (overlay !== 'panel') return
-    var path = event.composedPath ? event.composedPath() : []
-    if (path.indexOf(panel) >= 0 || path.indexOf(menuBtn) >= 0 || path.indexOf(miniGear) >= 0) return
-    if (path.indexOf(pet) >= 0) swallowPetClickUntil = Date.now() + 600
-    closePanel()
+    // 设置面板已改为独立窗口，主窗口不再处理面板外点击关闭。
   }, true)
 
   // 窗口拖动：按下后移动超过 4px 才交给系统拖动；短按保留点击语义
@@ -1163,66 +998,6 @@
     })
   })
 
-  // ---------- 设置表单 ----------
-
-  function readForm() {
-    return Object.assign({}, st.settings, {
-      lang: fields.lang.value,
-      interval: clampInt(fields.interval.value, 5, 180, 30),
-      sound: fields.sound.checked,
-      volume: clampInt(fields.volume.value, 0, 100, 70),
-      waterOn: fields.waterOn.checked,
-      waterGoal: clampInt(fields.waterGoal.value, 1, 20, 8),
-      showWork: fields.showWork.checked,
-      autoStart: fields.autoStart.checked,
-      smartAway: fields.smartAway.checked,
-      awayIdleMinutes: clampInt(fields.awayIdle.value, 1, 10, 2),
-      closeAction: fields.closeAction.value === 'quit' ? 'quit' : 'hide',
-      fullscreenDnd: fields.fullscreenDnd.checked
-    })
-  }
-
-  ;['lang', 'interval', 'sound', 'waterOn', 'waterGoal', 'showWork', 'autoStart', 'smartAway', 'awayIdle', 'closeAction', 'fullscreenDnd'].forEach(function (key) {
-    fields[key].addEventListener('change', function () {
-      if (!st) return
-      pushSettings(readForm())
-    })
-  })
-
-  fields.volume.addEventListener('input', function () {
-    if (!st) return
-    volumeVal.textContent = fields.volume.value + '%'
-    pushSettings(Object.assign({}, st.settings, { volume: clampInt(fields.volume.value, 0, 100, 70) }))
-  })
-  fields.volume.addEventListener('change', function () { playChime() })
-
-  fields.bgOpacity.addEventListener('input', function () {
-    if (!st) return
-    bgOpacityVal.textContent = fields.bgOpacity.value + '%'
-    pushSettings(Object.assign({}, st.settings, { bgOpacity: clampInt(fields.bgOpacity.value, 0, 100, 50) }))
-  })
-
-  fields.scale.addEventListener('input', function () {
-    if (!st) return
-    scaleVal.textContent = fields.scale.value + '%'
-    pushSettings(Object.assign({}, st.settings, { scale: clampInt(fields.scale.value, 50, 300, 100) / 100 }))
-  })
-
-  fields.font.addEventListener('input', function () {
-    if (!st) return
-    fontVal.textContent = fields.font.value + 'px'
-    pushSettings(Object.assign({}, st.settings, { uiFont: clampInt(fields.font.value, 20, 48, 32) }))
-  })
-
-  // 滚轮缩放（光标在小人上时），每格 5%
-  pet.addEventListener('wheel', function (event) {
-    event.preventDefault()
-    if (!st) return
-    var pct = clampInt(Math.round(st.settings.scale * 100), 50, 300, 100)
-    var next = clampInt(pct + (event.deltaY < 0 ? 5 : -5), 50, 300, 100)
-    pushSettings(Object.assign({}, st.settings, { scale: next / 100 }))
-  }, { passive: false })
-
   // ---------- 后端事件 ----------
 
   function onTimerEvent(kind) {
@@ -1237,10 +1012,7 @@
   }
 
   listen('state-changed', function (event) {
-    var settings = st && st.settings
     st = event.payload
-    // 拖动时旧请求的快照不能覆盖本地最新值。
-    if (settingsBusy && settings) st.settings = settings
     render()
   })
 

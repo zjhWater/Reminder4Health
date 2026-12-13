@@ -295,11 +295,6 @@ fn show_summary(app: &AppHandle) {
 /// 打开设置面板：独立窗口，定位在挂件旁边的空余位置，不遮挡挂件。
 #[tauri::command]
 fn open_settings(app: AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("settings") {
-        let _ = window.show();
-        let _ = window.set_focus();
-        return Ok(());
-    }
     let main = app
         .get_webview_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
@@ -312,29 +307,24 @@ fn open_settings(app: AppHandle) -> Result<(), String> {
         .ok_or_else(|| "no monitor".to_string())?;
     let wa = monitor.work_area();
     let scale = monitor.scale_factor();
-    // 面板逻辑尺寸
-    let panel_w = 380.0;
-    let panel_h = 560.0;
-    let pw = (panel_w * scale).round() as i32;
-    let ph = (panel_h * scale).round() as i32;
-    // 优先放挂件左侧；左侧空间不足则放右侧；再不足则放上方。
-    let gap = (12.0 * scale).round() as i32;
-    let (x, y) = if pos.x - pw - gap >= wa.position.x {
-        (pos.x - pw - gap, pos.y)
-    } else if pos.x + size.width as i32 + pw + gap <= wa.position.x + wa.size.width as i32 {
-        (pos.x + size.width as i32 + gap, pos.y)
-    } else {
-        (pos.x, (pos.y - ph - gap).max(wa.position.y))
-    };
-    // 在配置中创建隐藏窗口，运行时只显示、定位和聚焦，避免动态 WebView2 初始化卡住。
     let window = app
         .get_webview_window("settings")
         .ok_or_else(|| "settings window not found".to_string())?;
+    // 用面板窗口的真实外框尺寸定位（含标题栏装饰），避免按逻辑尺寸估算出现重叠。
+    let panel_size = window.outer_size().map_err(|e| e.to_string())?;
+    // 跟随挂件：优先上方，空间不足时依次下方、左侧、右侧，再就近钳制。
+    let gap = (12.0 * scale).round() as i32;
+    let (x, y) = layout::panel_position(
+        (pos.x, pos.y, size.width, size.height),
+        (panel_size.width, panel_size.height),
+        (wa.position.x, wa.position.y, wa.size.width, wa.size.height),
+        gap,
+    );
+    // 最小化状态的窗口 show 不会自动还原，先取消最小化再显示。
+    let _ = window.unminimize();
+    // 尺寸和坐标系都是物理像素，直接用 PhysicalPosition 定位。
     window
-        .set_position(tauri::LogicalPosition::new(
-            x as f64 / scale,
-            y as f64 / scale,
-        ))
+        .set_position(tauri::PhysicalPosition::new(x, y))
         .map_err(|e| e.to_string())?;
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())?;

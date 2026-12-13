@@ -67,6 +67,43 @@ pub fn clamp_window_corner(
     (corner.0.clamp(min_x, max_x), corner.1.clamp(min_y, max_y))
 }
 
+/// 设置面板跟随挂件：优先上方（挂件常贴右下角），其次下方，再次左/右侧，
+/// 都放不下时钳制到最接近挂件的位置。返回物理像素下的面板左上角。
+/// 兜底分支在面板与挂件都放不进工作区时可能重叠——那是极端小屏，无法两全。
+pub fn panel_position(
+    widget: (i32, i32, u32, u32),
+    panel: (u32, u32),
+    work: (i32, i32, u32, u32),
+    gap: i32,
+) -> (i32, i32) {
+    let (wx, wy, ww, wh) = (widget.0, widget.1, widget.2 as i32, widget.3 as i32);
+    let (pw, ph) = (panel.0 as i32, panel.1 as i32);
+    let (work_x, work_y, work_w, work_h) = (work.0, work.1, work.2 as i32, work.3 as i32);
+    let max_x = work_x + work_w;
+    let max_y = work_y + work_h;
+    // 水平跟随：与挂件右缘对齐；面板左侧溢出工作区时贴左缘。
+    let x = (wx + ww - pw).clamp(work_x, (max_x - pw).max(work_x));
+    let above = wy - gap - ph;
+    let below = wy + wh + gap;
+    if above >= work_y {
+        return (x, above);
+    }
+    if below + ph <= max_y {
+        return (x, below);
+    }
+    // 上下都放不下：左侧（底缘与挂件底缘对齐），再右侧，最后就近钳制。
+    let y_side = (wy + wh - ph).clamp(work_y, (max_y - ph).max(work_y));
+    let left = wx - gap - pw;
+    if left >= work_x {
+        return (left, y_side);
+    }
+    let right = wx + ww + gap;
+    if right + pw <= max_x {
+        return (right, y_side);
+    }
+    (x, above.clamp(work_y, (max_y - ph).max(work_y)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +185,42 @@ mod tests {
             clamp_window_corner((500, 550), (400, 900), (0, 0, 1000, 600)),
             (500, 600)
         );
+    }
+
+    #[test]
+    fn panel_position_prefers_above_when_widget_at_bottom() {
+        // 挂件在右下角：面板应出现在其正上方，右缘对齐。
+        let widget = (2100, 1100, 300, 240);
+        let panel = (400, 600);
+        let (x, y) = panel_position(widget, panel, (0, 0, 2560, 1440), 12);
+        assert_eq!((x, y), (2100 + 300 - 400, 1100 - 12 - 600));
+    }
+
+    #[test]
+    fn panel_position_falls_back_below_then_sides() {
+        // 挂件贴近顶部：上方放不下，工作区下方空间足够时放下方。
+        let widget = (100, 80, 300, 100);
+        let panel = (400, 600);
+        let (x, y) = panel_position(widget, panel, (0, 0, 1600, 1000), 12);
+        assert_eq!((x, y), (100 + 300 - 400, 80 + 100 + 12));
+
+        // 挂件居中、上下都放不下：放左侧，底缘对齐。
+        let widget = (600, 300, 300, 300);
+        let (x, y) = panel_position(widget, panel, (0, 0, 1600, 1000), 12);
+        assert_eq!((x, y), (600 - 12 - 400, 300 + 300 - 600));
+
+        // 左侧也放不下：放右侧。
+        let widget = (400, 300, 300, 300);
+        let (x, y) = panel_position(widget, panel, (0, 0, 1600, 1000), 12);
+        assert_eq!((x, y), (400 + 300 + 12, 300 + 300 - 600));
+    }
+
+    #[test]
+    fn panel_position_clamps_when_nothing_fits() {
+        // 挂件几乎占满工作区：面板钳回工作区内，不越界。
+        let widget = (10, 10, 1000, 900);
+        let panel = (400, 600);
+        let (x, y) = panel_position(widget, panel, (0, 0, 1024, 920), 12);
+        assert!(x >= 0 && y >= 0 && x + 400 <= 1024 && y + 600 <= 920);
     }
 }

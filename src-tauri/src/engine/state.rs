@@ -94,6 +94,9 @@ pub struct Settings {
     /// 全屏应用在前台时不弹卡片、不发通知、不响提示音。
     #[serde(default = "default_true")]
     pub fullscreen_dnd: bool,
+    /// 工作中的随机小动作；关闭后保留必要的提醒动作。
+    #[serde(default = "default_true")]
+    pub idle_actions: bool,
 }
 
 impl Default for Settings {
@@ -114,6 +117,7 @@ impl Default for Settings {
             away_idle_minutes: 2,
             close_action: CloseAction::Hide,
             fullscreen_dnd: true,
+            idle_actions: true,
         }
     }
 }
@@ -259,6 +263,16 @@ mod tests {
         // 旧存档没有该字段时使用默认隐藏。
         let legacy: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(legacy.close_action, CloseAction::Hide);
+        assert!(legacy.idle_actions);
+    }
+
+    #[test]
+    fn idle_actions_default_on_and_roundtrip() {
+        let settings: Settings = serde_json::from_str(r#"{"idleActions":false}"#).unwrap();
+        assert!(!settings.idle_actions);
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains("\"idleActions\":false"));
+        assert!(!serde_json::from_str::<Settings>(&json).unwrap().idle_actions);
     }
 
     #[test]

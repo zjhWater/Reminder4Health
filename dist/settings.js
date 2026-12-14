@@ -8,7 +8,7 @@
 
   var TEXT = {
     zh: {
-      tagSettings: '设置', close: '关闭', lang: '语言', statWork: '今日工作',
+      lang: '语言', statWork: '今日工作',
       interval: '提醒间隔', unitMinute: '分钟', sound: '提示音', volume: '提示音量',
       waterOn: '喝水提醒', unitCup: '杯', workRecord: '工作记录',
       workRecordAuto: '累计开机且在座的时长', autoStart: '开机自启',
@@ -16,6 +16,7 @@
       smartAwayHint: '空闲后自动离座，新输入自动回来；锁屏期间不计时',
       fullscreenDnd: '全屏时勿扰',
       fullscreenHint: '全屏时不弹卡片、不发通知、不响提示音；退出全屏后各补一次提醒',
+      idleActions: '随机小动作', idleActionsHint: '工作中每隔 3–8 分钟转笔或看一眼手机；尊重减少动态效果设置',
       closeAction: '× 按钮', size: '画面大小', fontSize: '角标字号',
       resume: '恢复提醒',
       durHM: function (h, m) { return h + ' 小时 ' + m + ' 分' },
@@ -24,7 +25,7 @@
       hintPaused: '已暂停到今天结束', hintNext: function (c) { return '下次提醒 ' + c }
     },
     en: {
-      tagSettings: 'Settings', close: 'Close', lang: 'Language', statWork: 'Worked',
+      lang: 'Language', statWork: 'Worked',
       interval: 'Remind every', unitMinute: 'min', sound: 'Sound', volume: 'Volume',
       waterOn: 'Water', unitCup: 'cups', workRecord: 'Work log',
       workRecordAuto: 'desk time since boot', autoStart: 'Launch at login',
@@ -32,6 +33,7 @@
       smartAwayHint: 'Away after idle, back on new input; no timing while locked',
       fullscreenDnd: 'Do not disturb in fullscreen',
       fullscreenHint: 'No cards, notifications or chimes in fullscreen; each reminder is shown once after leaving fullscreen',
+      idleActions: 'Idle gestures', idleActionsHint: 'A pen twirl or a glance at the phone every 3–8 minutes while working; reduced motion is respected',
       closeAction: '× button', size: 'Size', fontSize: 'Badge size',
       resume: 'Resume',
       durHM: function (h, m) { return h + 'h ' + m + 'm' },
@@ -47,8 +49,8 @@
 
   var ids = ['fLang', 'fInterval', 'fSound', 'fVolume', 'fVolumeVal', 'fWaterOn', 'fWaterGoal',
     'drinkCount', 'fShowWork', 'fAutoStart', 'fBgOpacity', 'fBgOpacityVal', 'fSmartAway',
-    'fAwayIdle', 'fFullscreenDnd', 'fCloseAction', 'fScale', 'fScaleVal', 'fFont', 'fFontVal',
-    'idleField', 'statWork', 'statWorkVal', 'resumeBtn', 'hint', 'closeBtn']
+    'fAwayIdle', 'fFullscreenDnd', 'fIdleActions', 'fCloseAction', 'fScale', 'fScaleVal', 'fFont', 'fFontVal',
+    'idleField', 'statWork', 'statWorkVal', 'resumeBtn', 'hint']
   var el = {}
   ids.forEach(function (id) { el[id] = document.getElementById(id) })
 
@@ -74,18 +76,18 @@
 
   function applyLang() {
     var map = {
-      tagSettings: 'tagSettings', lLang: 'lang', lWork: 'statWork', lInterval: 'interval',
+      lLang: 'lang', lWork: 'statWork', lInterval: 'interval',
       uMin: 'unitMinute', uMin2: 'unitMinute', lSound: 'sound', lVolume: 'volume',
       lWater: 'waterOn', uCup: 'unitCup', lShowWork: 'workRecord', lWorkAuto: 'workRecordAuto',
       lAutoStart: 'autoStart', lBg: 'bgOpacity', lSmart: 'smartAway', lIdle: 'awayIdle',
       lSmartHint: 'smartAwayHint', lDnd: 'fullscreenDnd', lDndHint: 'fullscreenHint',
+      lIdleActions: 'idleActions', lIdleActionsHint: 'idleActionsHint',
       lClose: 'closeAction', lScale: 'size', lFont: 'fontSize'
     }
     Object.keys(map).forEach(function (id) {
       var node = document.getElementById(id)
       if (node) node.textContent = t(map[id])
     })
-    el.closeBtn.title = t('close')
     el.resumeBtn.textContent = t('resume')
     document.documentElement.lang = langTag() === 'zh' ? 'zh-CN' : 'en'
   }
@@ -112,6 +114,7 @@
     el.fAwayIdle.value = String(clampInt(s.awayIdleMinutes, 1, 10, 2))
     el.idleField.hidden = !s.smartAway
     el.fFullscreenDnd.checked = !!s.fullscreenDnd
+    el.fIdleActions.checked = s.idleActions !== false
     el.fCloseAction.value = s.closeAction === 'quit' ? 'quit' : 'hide'
     var pct = clampInt(Math.round(s.scale * 100), 50, 300, 100)
     el.fScale.value = String(pct)
@@ -143,6 +146,7 @@
       smartAway: el.fSmartAway.checked,
       awayIdleMinutes: clampInt(el.fAwayIdle.value, 1, 10, 2),
       fullscreenDnd: el.fFullscreenDnd.checked,
+      idleActions: el.fIdleActions.checked,
       closeAction: el.fCloseAction.value === 'quit' ? 'quit' : 'hide',
       scale: clampInt(el.fScale.value, 50, 300, 100) / 100,
       uiFont: clampInt(el.fFont.value, 20, 48, 32)
@@ -173,16 +177,13 @@
   }
 
   ;['fLang', 'fInterval', 'fSound', 'fWaterOn', 'fWaterGoal', 'fShowWork', 'fAutoStart',
-    'fSmartAway', 'fAwayIdle', 'fFullscreenDnd', 'fCloseAction'].forEach(function (id) {
+    'fSmartAway', 'fAwayIdle', 'fFullscreenDnd', 'fIdleActions', 'fCloseAction'].forEach(function (id) {
     el[id].addEventListener('change', function () { if (st) pushSettings(readForm()) })
   })
   ;['fVolume', 'fBgOpacity', 'fScale', 'fFont'].forEach(function (id) {
     el[id].addEventListener('input', function () { if (st) pushSettings(readForm()) })
   })
 
-  el.closeBtn.addEventListener('click', function () {
-    invoke('close_settings').catch(function () {})
-  })
   el.resumeBtn.addEventListener('click', function () {
     invoke('resume').then(function (snapshot) { st = snapshot; render() }).catch(function () {})
   })
@@ -203,11 +204,5 @@
     })
   }
   window.addEventListener('app-page-loaded', loadState)
-  // 配置窗口随应用启动提前加载；状态注册完成前先静默等待页面加载事件。
-  invoke('get_state').then(function (snapshot) {
-    if (!st) {
-      st = snapshot
-      render()
-    }
-  }).catch(function () {})
+  // 配置窗口随应用启动提前加载；状态就绪事件负责首次读取。
 })()

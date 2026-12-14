@@ -202,13 +202,14 @@
     ':host([data-open]) .menu{opacity:0;pointer-events:none}',
     '.menu.mini{right:32px}',
     ':host([data-mini]) .pet,:host([data-mini]) .menu{display:none}',
-    '.minibar{position:relative;display:flex;align-items:flex-end;gap:6px;padding:8px;box-sizing:border-box;pointer-events:auto;cursor:grab;',
+    ':host([data-mini]) .stack{padding:calc(8px * var(--scale));gap:calc(8px * var(--scale))}',
+    '.minibar{position:relative;display:flex;align-items:flex-end;gap:calc(6px * var(--scale));padding:calc(8px * var(--scale));box-sizing:border-box;pointer-events:auto;cursor:grab;',
     'user-select:none;-webkit-user-select:none}',
     '.minibar.dragging{cursor:grabbing}',
-    '.minicup{pointer-events:auto;width:22px;height:26px;padding:0;border:0;background:none;cursor:pointer;',
+    '.minicup{pointer-events:auto;width:calc(22px * var(--scale));height:calc(26px * var(--scale));padding:0;border:0;background:none;cursor:pointer;',
     'transform-origin:50% 100%;transition:opacity .3s ease}',
     '.minicup svg{display:block;width:100%;height:100%;overflow:visible}',
-    '.minicups{display:flex;align-items:flex-end;gap:6px}',
+    '.minicups{display:flex;align-items:flex-end;gap:calc(6px * var(--scale))}',
     '.minicup .mwater{fill:#4aa3e0;transform-box:fill-box;transform-origin:center bottom;transition:transform .6s linear}',
     '.minicup .mglass{fill:#e8f5fd;stroke:#b9c3d6;stroke-width:1.1}',
     '.minicup.empty .mglass{fill:#dde3ee;stroke:#c3cbdb}',
@@ -216,13 +217,13 @@
     '.minicup.done{opacity:.22}',
     '.minicup.full svg{animation:cupBreath 1.8s ease-in-out infinite}',
     '@keyframes cupBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}',
-    '.miniacts{display:flex;align-items:center;gap:4px;margin-left:2px;opacity:0;pointer-events:none;transition:opacity .12s ease}',
+    '.miniacts{display:flex;align-items:center;gap:calc(4px * var(--scale));margin-left:calc(2px * var(--scale));opacity:0;pointer-events:none;transition:opacity .12s ease}',
     '.minibar:hover .miniacts{opacity:1;pointer-events:auto}',
-    '.miniico{width:26px;height:26px;padding:0;border:0;border-radius:8px;background:#3d4b6d;color:#fff;',
-    'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}',
+    '.miniico{width:calc(26px * var(--scale));height:calc(26px * var(--scale));padding:0;border:0;border-radius:calc(8px * var(--scale));background:#3d4b6d;color:#fff;',
+    'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(3px * var(--scale));cursor:pointer}',
     '.miniico:hover{background:#33405c}',
-    '.miniico span{display:block;width:12px;height:2px;border-radius:1px;background:#fff}',
-    '.miniico.plus{font-size:16px;line-height:26px;display:block;text-align:center;font-weight:400}',
+    '.miniico span{display:block;width:calc(12px * var(--scale));height:calc(2px * var(--scale));border-radius:calc(1px * var(--scale));background:#fff}',
+    '.miniico.plus{font-size:calc(16px * var(--scale));line-height:calc(26px * var(--scale));display:block;text-align:center;font-weight:400}',
     '.chips{display:flex;align-items:baseline;justify-content:center;gap:7px}',
     '.drinkcount{font-variant-numeric:tabular-nums;min-width:1.1em;text-align:right;color:#4f7fe0;font-weight:600}',
     '.badge{font-size:var(--ui);line-height:1.3;letter-spacing:.04em;color:#5b6478;',
@@ -233,15 +234,27 @@
     'svg.scene{width:calc(var(--base) * var(--scale));height:calc(var(--base) * 109 / 140 * var(--scale));display:block;image-rendering:pixelated;shape-rendering:crispEdges;overflow:hidden}',
     '.power path{shape-rendering:geometricPrecision}',
     '.hair{fill:#2b3142}.skin{fill:#f0b892}.shirt{fill:#4f7fe0}.pants{fill:#2f3648}.ink{fill:#1f2430}',
+    ':host([data-light="night"]) .hair{fill:#272b39}:host([data-light="night"]) .skin{fill:#e8b18d}',
+    ':host([data-light="night"]) .shirt{fill:#5879bd}:host([data-light="night"]) .wood{fill:#aa784a}',
     '.chair{fill:#8b93a7}.wood{fill:#b07a45}.bezel{fill:#262b36}.screen{fill:#8fd8ff}.code{fill:#2f6f9e}',
     '.kb{fill:#cfd6e4}.cupbody{fill:#e8f5fd;stroke:#a9cfe5;stroke-width:.35}.cupwater{fill:#4aa3e0}.cupshine{fill:#fbfeff}.cuprim{fill:#c7e4f4}',
     '.power{display:none}',
     ':host([data-pc="off"]) .power{display:inline}',
-    '.pose-stand,.pose-walk,.pose-legsup,.pose-sip{display:none}',
+    '.pose-rise,.pose-stand,.pose-walk,.pose-legsup,.pose-sip{display:none}',
     '[tabindex]:focus{outline:none}',
     '.cupwater{transition:transform .8s linear,opacity .4s ease;transform-box:fill-box;transform-origin:center bottom}',
+    '@media (prefers-reduced-motion:reduce){.cupwater{transition:none}:host([data-mode="sip"]) .sip-lift{transform:translate(-5px,-5px)}}',
     '@keyframes sipPulse{0%{transform:none}35%{transform:translateY(-1px) scale(1.06)}100%{transform:none}}',
     '#cup.sip{animation:sipPulse .45s ease-out}',
+    '#cup.celebrate{animation:cupCelebrate .9s steps(2,end)}',
+    '@keyframes cupCelebrate{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(-2px)}}',
+    ':host([data-mode="rising"][data-rise="0"]) .pose-sit{transform:translate(2px,1px)}',
+    ':host([data-mode="rising"][data-rise="0"]) .pose-sit>.bob{animation:none;transform:translate(1px,1px)}',
+    ':host([data-mode="rising"][data-rise="0"]) .pose-sit .hand-a,:host([data-mode="rising"][data-rise="0"]) .pose-sit .hand-b{animation:none}',
+    ':host([data-mode="pen"]) .pen-spin{display:inline}',
+    ':host([data-slump="1"]) .pose-sit>.bob{animation:none;transform:translateY(1px)}',
+    ':host([data-slump="2"]) .pose-sit>.shirt{transform:translateY(1px)}',
+    ':host([data-slump="2"]) .pose-sit>.bob{animation:none;transform:translate(1px,1px)}',
     '.hit{cursor:pointer}',
     'svg:focus,svg *:focus{outline:none}',
     '.hit:hover{filter:brightness(1.08)}',
@@ -249,7 +262,9 @@
     ':host([data-pc="off"]) .code{display:none}',
     ':host([data-mode="stand"]) .pose-sit{display:none}',
     ':host([data-mode="stand"]) .pose-stand{display:inline}',
+    ':host([data-mode="rising"][data-rise="2"]) .pose-stand{display:inline}',
     ':host([data-mode="stand"]) .code{opacity:.12}',
+    ':host([data-mode="rising"]) .code-work{display:none}:host([data-mode="rising"]) .code-rest{display:inline}',
     ':host([data-mode="leaving"]) .pose-sit,:host([data-mode="away"]) .pose-sit,:host([data-mode="returning"]) .pose-sit{display:none}',
     ':host([data-mode="off"]) .pose-sit,:host([data-mode="boot"]) .pose-sit,:host([data-mode="paused"]) .pose-sit{display:none}',
     ':host([data-mode="off"]) .pose-legsup,:host([data-mode="boot"]) .pose-legsup,:host([data-mode="paused"]) .pose-legsup{display:inline}',
@@ -271,11 +286,28 @@
     '@keyframes blinkB{0%,49%{opacity:0}50%,100%{opacity:1}}',
     '@keyframes walkOut{0%{transform:translateX(0);opacity:1}70%{opacity:1}100%{transform:translateX(-22px);opacity:0}}',
     '@keyframes walkIn{0%{transform:translateX(-22px);opacity:0}30%{opacity:1}100%{transform:none;opacity:1}}',
-    '.code{animation:flick 3.2s steps(1,end) infinite}',
+    '.pen-spin{transform-box:fill-box;transform-origin:center;animation:penTurn .6s steps(2,end) 3}',
+    '@keyframes penTurn{0%,100%{transform:none}50%{transform:translateY(-1px) scaleY(-1)}}',
+    ':host([data-mode="rising"][data-rise="0"]) .pose-sit{display:inline}',
+    ':host([data-mode="rising"][data-rise="1"]) .pose-rise{display:inline}',
+    ':host([data-mode="rising"][data-rise="2"]) .pose-rise{display:none}',
+    ':host([data-mode="rising"][data-rise="1"]) .pose-sit{display:none}',
+    '.code-rest,.code-night,.slump-rub,.pen-spin,.phone-item{display:none}',
+    ':host([data-mode="stand"]) .code-work,:host([data-light="night"]) .code-work{display:none}',
+    ':host([data-mode="stand"]) .code-rest,:host([data-light="night"]) .code-rest{display:inline}',
+    ':host([data-light="night"]) .code-night{display:inline}',
+    ':host([data-mode="pen"]) .pose-sit>.bob{animation:none;transform:translateY(1px)}',
+    ':host([data-mode="phone"]) .pose-sit>.bob{animation:none;transform:translate(1px,1px)}',
+    ':host([data-mode="phone"]) .phone-item{display:inline}',
+    ':host([data-slump="rub"]) .slump-rub{display:inline}',
+    ':host([data-slump="rub"]) .pose-sit .hand-a,:host([data-slump="rub"]) .pose-sit .hand-b{display:none}',
     '@keyframes flick{0%,100%{opacity:1}58%{opacity:.5}62%{opacity:1}}',
-    '.pose-stand{animation:stretch 1.4s steps(1,end) infinite}',
-    '@keyframes stretch{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}',
-    '@media (prefers-reduced-motion:reduce){.bob,.hand-a,.hand-b,.leg-a,.leg-b,.code,.pose-stand,.figure,.card.show,#cup.sip,.minicup.full svg{animation:none!important}}',
+    '.code{animation:flick 3.2s steps(1,end) infinite}',
+    ':host([data-mode="sip"]) .sip-lift{animation:sipLift 1.4s steps(1,end)}',
+    '@keyframes sipLift{0%,14%,86%,100%{transform:translate(0,0)}28%,72%{transform:translate(-5px,-5px)}}',
+    ':host([data-mode="sip"]) .sip-rest-arm{animation:sipRestArm 1.4s steps(1,end)}',
+    '@keyframes sipRestArm{0%,14%,86%,100%{opacity:1}28%,72%{opacity:0}}',
+    '@media (prefers-reduced-motion:reduce){.bob,.hand-a,.hand-b,.leg-a,.leg-b,.code,.pose-stand,.pose-rise,.pen-spin,.figure,.card.show,#cup.sip,#cup.celebrate,.sip-lift,.sip-rest-arm,.minicup.full svg{animation:none!important}}',
     '@media (prefers-color-scheme:dark){:host{color:#e7eaf3;--bg-plate:rgba(26,29,38,var(--bg-opacity,.5))}.card,.panel{background:#1c2130;border-color:#2b3247}',
     '.tag{background:#252c3d;color:#98a2b3}.badge{color:#a9b2c7}.icon:hover{background:#252c3d}p{color:#a9b2c7}',
     '.ghost{background:#252c3d;border-color:#2f374b;color:#dfe5f2}.ghost:hover{background:#2c3549}',
@@ -300,9 +332,14 @@
     '      <g class="hit" id="pc" role="button" tabindex="0" aria-label="开机关机" data-i18n-aria="pcLabel">',
     '        <rect class="bezel" x="24" y="7" width="11" height="9"/>',
     '        <rect class="screen" x="25" y="8" width="9" height="7"/>',
-    '        <rect class="code" x="26" y="9" width="6" height="1"/>',
-    '        <rect class="code" x="26" y="11" width="7" height="1"/>',
-    '        <rect class="code" x="26" y="13" width="5" height="1"/>',
+    '        <g class="code code-work">',
+    '          <rect x="26" y="9" width="6" height="1"/><rect x="26" y="11" width="7" height="1"/>',
+    '          <rect x="26" y="13" width="5" height="1"/><rect class="screen" x="31" y="9" width="2" height="1"/>',
+    '        </g>',
+    '        <g class="code code-rest">',
+    '          <rect x="27" y="9" width="4" height="1"/><rect x="26" y="11" width="6" height="1"/><rect x="28" y="13" width="3" height="1"/>',
+    '        </g>',
+    '        <g class="code code-night"><rect class="screen" x="26" y="9" width="1" height="5"/><rect class="screen" x="32" y="9" width="1" height="5"/></g>',
     '        <g class="power">',
     '          <path d="M29.5 9.2v2.4" stroke="#f05252" stroke-width="0.75" stroke-linecap="round"/>',
     '          <path d="M28 10.3A2.2 2.2 0 1 0 31 10.3" fill="none" stroke="#f05252" stroke-width="0.75" stroke-linecap="round"/>',
@@ -332,13 +369,18 @@
     '          <rect class="shirt" x="6" y="13" width="6" height="7"/>',
     '          <rect class="shirt" x="11" y="14" width="2" height="3"/>',
     '          <rect class="shirt" x="13" y="17" width="3" height="1"/>',
+    '          <rect class="skin" x="14" y="17" width="2" height="1"/>',
+    '          <rect class="skin" x="14" y="17" width="2" height="1"/>',
     '          <rect class="skin hand-a" x="16" y="18" width="2" height="1"/>',
     '          <rect class="skin hand-b" x="18" y="18" width="1" height="1"/>',
+    '          <g class="pen-spin"><rect class="ink" x="14" y="17" width="5" height="1"/><rect class="cupwater" x="14" y="17" width="1" height="1"/></g>',
+    '          <g class="phone-item"><rect class="bezel" x="15" y="15" width="3" height="5"/><rect class="screen" x="16" y="16" width="1" height="2"/></g>',
     '          <g class="bob">',
     '            <rect class="skin" x="6" y="6" width="6" height="7"/>',
     '            <rect class="hair" x="6" y="6" width="6" height="2"/>',
     '            <rect class="ink" x="10" y="9" width="1" height="1"/>',
     '            <rect class="ink" x="9" y="11" width="2" height="1"/>',
+    '            <rect class="skin slump-rub" x="11" y="9" width="2" height="3"/>',
     '          </g>',
     '        </g>',
     '        <g class="pose pose-sip">',
@@ -346,18 +388,27 @@
     '          <rect class="pants" x="9" y="22" width="2" height="4"/>',
     '          <rect class="ink" x="8" y="26" width="4" height="1"/>',
     '          <rect class="shirt" x="6" y="13" width="6" height="7"/>',
-    '          <rect class="shirt" x="12" y="14" width="2" height="3"/>',
-    '          <rect class="shirt" x="12" y="11" width="2" height="3"/>',
-    '          <rect class="skin" x="12" y="10" width="2" height="1"/>',
-    '          <g class="bob">',
-    '            <rect class="skin" x="6" y="6" width="6" height="7"/>',
-    '            <rect class="hair" x="6" y="6" width="6" height="2"/>',
-    '            <rect class="ink" x="10" y="9" width="1" height="1"/>',
-    '            <rect class="ink" x="9" y="11" width="2" height="1"/>',
+    '          <rect class="shirt" x="11" y="14" width="2" height="3"/>',
+    '          <g class="sip-rest-arm"><rect class="skin" x="14" y="17" width="2" height="1"/><rect class="skin" x="16" y="18" width="2" height="1"/></g>',
+    '          <g class="sip-lift">',
+    '            <rect class="shirt" x="12" y="13" width="3" height="3"/>',
+    '            <rect class="skin" x="14" y="13" width="2" height="2"/>',
+    '            <g clip-path="url(#cupGlass)"><rect class="cupwater" x="17.6" y="13.6" width="4" height="6.4"/></g>',
+    '            <polygon class="cupbody" points="17.6,13.6 21.6,13.6 20.8,20 18.4,20"/>',
+    '            <polygon class="cupshine" points="18.3,14.1 18.9,14.1 18.7,19.4 18.2,19.4"/>',
+    '            <polygon class="cuprim" points="17.6,13.6 21.6,13.6 21.6,14.2 17.6,14.2"/>',
     '          </g>',
-    '          <polygon class="cupbody" points="12.4,8.4 15.4,8.4 14.8,11.9 12.9,11.9"/>',
-    '          <polygon class="cupwater" points="12.6,9.4 15.2,9.4 14.8,11.9 12.9,11.9"/>',
-    '          <polygon class="cuprim" points="12.4,8.4 15.4,8.4 15.4,8.95 12.4,8.95"/>',
+    '          <g><rect class="skin" x="6" y="6" width="6" height="7"/><rect class="hair" x="6" y="6" width="6" height="2"/>',
+    '            <rect class="ink" x="10" y="9" width="1" height="1"/><rect class="ink" x="9" y="11" width="2" height="1"/></g>',
+    '        </g>',
+    '        <g class="pose pose-rise">',
+    '          <rect class="pants" x="7" y="21" width="6" height="2"/>',
+    '          <rect class="pants" x="8" y="22" width="2" height="5"/><rect class="pants" x="12" y="22" width="2" height="5"/>',
+    '          <rect class="ink" x="7" y="27" width="3" height="1"/><rect class="ink" x="12" y="27" width="3" height="1"/>',
+    '          <rect class="shirt" x="6" y="13" width="7" height="8"/><rect class="skin" x="5" y="6" width="7" height="7"/>',
+    '          <rect class="hair" x="5" y="6" width="7" height="2"/><rect class="ink" x="9" y="9" width="1" height="1"/>',
+    '          <rect class="shirt" x="4" y="13" width="2" height="6"/><rect class="skin" x="4" y="19" width="2" height="2"/>',
+    '          <rect class="shirt" x="13" y="13" width="2" height="5"/><rect class="skin" x="13" y="18" width="2" height="2"/>',
     '        </g>',
     '        <g class="pose pose-stand">',
     '          <rect class="pants" x="7" y="21" width="2" height="6"/>',
@@ -476,7 +527,28 @@
   var fitPromise = null      // 当前进行中的 fit Promise（含 debounce 与 resize）
   var fitBusy = false
   var swallowPetClickUntil = 0
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  var ambientMinute = -1
+  var nextGestureAt = Date.now() + 180000 + Math.floor(Math.random() * 300001)
+  var riseTimers = []
+  var riseFrame = -1
+  var celebratingCup = false
+  var lastCupFull = false
+  var lastDueAt = null
+  var sittingSince = null
 
+  // 这些纯规则单独导出给测试；应用仍使用后端快照驱动。
+  var animationRules = {
+    slump: function (elapsed, interval) {
+      if (elapsed < interval * 1.5) return '0'
+      if (elapsed < interval * 2) return '1'
+      if (Math.floor(elapsed / 1000) % 45 < 4) return 'rub'
+      return '2'
+    },
+    night: function (hour) { return hour >= 19 || hour < 7 },
+    gestureDelay: function (random) { return 180000 + Math.floor(random() * 300001) }
+  }
+  function gestureDelay() { return animationRules.gestureDelay(Math.random) }
   function clampInt(value, min, max, fallback) {
     var n = Number(value)
     if (!isFinite(n)) return fallback
@@ -682,15 +754,59 @@
 
     applyLang()
     paintCup()
-    renderMini(Date.now())
+    var now = Date.now()
+    var date = new Date(now)
+    if (ambientMinute !== date.getHours() * 60 + date.getMinutes()) {
+      ambientMinute = date.getHours() * 60 + date.getMinutes()
+      host.setAttribute('data-light', animationRules.night(date.getHours()) ? 'night' : 'day')
+    }
+    renderMini(now)
+
+    var active = !mini && rt.pcOn && !rt.away && !rt.offWork && !document.hidden
+    var paused = rt.pausedUntil && now < rt.pausedUntil
+    if (rt.nextDueAt && rt.nextDueAt !== lastDueAt) {
+      lastDueAt = rt.nextDueAt
+      // 开机、回来、确认或稍后提醒的新期限，都开启一轮连续在座；重启沿用期限恢复时长。
+      sittingSince = rt.nextDueAt - s.interval * 60000
+    }
+    if (!active || paused || !sittingSince) {
+      sittingSince = null
+      if (!active || paused) lastDueAt = null
+    }
+    if (!active || overlay) {
+      clearPose()
+      if (overlay !== 'card') riseFrame = -1
+    }
+    if (posePin && !active) posePin = null
+    var elapsed = sittingSince ? now - sittingSince : 0
+    // 未确认提醒不重置姿态；确认/回来通过新的 nextDueAt 回正。
+    host.setAttribute('data-slump', active && !paused ? animationRules.slump(elapsed, s.interval * 60000) : '0')
+    if (active && !overlay && !posePin && s.idleActions !== false && !reducedMotion.matches && now >= nextGestureAt) {
+      holdPose(Math.random() < 0.5 ? 'pen' : 'phone', 2400)
+      nextGestureAt = now + gestureDelay()
+    }
+    if (!active || overlay || s.idleActions === false || reducedMotion.matches) nextGestureAt = now + gestureDelay()
+
+    var cupFull = !!st.day.fullSince
+    if (overlay === 'cup' && cupFull && !lastCupFull && !mini) celebrateCup()
+    if (!cupFull || mini) {
+      celebratingCup = false
+      cup.classList.remove('celebrate')
+    }
+    lastCupFull = cupFull && overlay === 'cup'
 
     var pose
     if (mini) pose = 'sit'
     else if (!rt.pcOn) pose = rt.offWork ? 'off' : 'boot'
     else if (rt.away) pose = 'away'
-    else if (rt.pausedUntil && Date.now() < rt.pausedUntil) pose = 'paused'
+    else if (rt.pausedUntil && now < rt.pausedUntil) pose = 'paused'
     else if (overlay === 'card') pose = 'stand'
     else pose = 'sit'
+    if (riseTimers.length && (overlay !== 'card' || posePin || mini || document.hidden)) clearRise()
+    if (overlay !== 'card') riseFrame = -1
+    if (reducedMotion.matches && riseTimers.length) clearRise()
+    if (reducedMotion.matches && posePin && (posePin.name === 'pen' || posePin.name === 'phone')) posePin = null
+    if (riseFrame >= 0 && overlay === 'card' && !posePin) pose = riseFrame === 2 ? 'stand' : 'rising'
     if (posePin && Date.now() < posePin.until) pose = posePin.name
     else posePin = null
     setPose(pose)
@@ -699,7 +815,53 @@
     fit()
   }
 
+  function clearRise() {
+    riseTimers.forEach(clearTimeout)
+    riseTimers = []
+    riseFrame = -1
+  }
+
+  function clearPose() {
+    posePin = null
+    nextGestureAt = Date.now() + gestureDelay()
+  }
+
+  function celebrateCup() {
+    if (celebratingCup) return
+    celebratingCup = true
+    cup.classList.add('celebrate')
+    // 结束回调只清类，不再触发整场景重绘。
+    setTimeout(function () { cup.classList.remove('celebrate') }, 1100)
+  }
+
+  function playRise() {
+    clearPose()
+    clearRise()
+    if (reducedMotion.matches || document.hidden) return
+    riseFrame = 0
+    function next() {
+      if (!st || overlay !== 'card' || document.hidden || miniOn() || st.runtime.away) {
+        clearRise()
+        render()
+        return
+      }
+      if (riseFrame < 2) {
+        setPose('rising')
+        host.setAttribute('data-rise', String(riseFrame++))
+      } else {
+        riseFrame = 2
+        riseTimers = []
+        render()
+        return
+      }
+      riseTimers.push(setTimeout(next, 400))
+    }
+    next()
+  }
+
   function holdPose(name, ms) {
+    clearPose()
+    if (document.hidden) return
     posePin = { name: name, until: Date.now() + ms }
     setPose(name)
     renderBadge()
@@ -729,6 +891,7 @@
       hideCard()
     }, AUTO_HIDE_MS)
     render()
+    if (!reducedMotion.matches) playRise()
   }
 
   // 满杯轻量卡片：直接记录一杯或仅关掉本次提示；同一时刻只显示一张卡片
@@ -791,7 +954,8 @@
 
   function miniWindowSize() {
     var goal = st ? clampInt(st.settings.waterGoal, 1, 20, 8) : 8
-    return [74 + goal * 28, MINI_HEIGHT]
+    var scale = st ? Math.min(3, Math.max(0.5, Number(st.settings.scale) || 1)) : 1
+    return [(74 + goal * 28) * scale, MINI_HEIGHT * scale]
   }
 
   function contentSize() {
@@ -933,13 +1097,17 @@
     node.addEventListener('pointerdown', function (event) {
       if (event.button !== 0) return
       if (canStart && !canStart(event)) return
-      drag = { x: event.clientX, y: event.clientY }
+      drag = { x: event.clientX, y: event.clientY, pointerId: event.pointerId }
+      // 捕获指针，避免快速移动或移出挂件后丢失 pointermove/up。
+      if (node.setPointerCapture) node.setPointerCapture(event.pointerId)
     })
     node.addEventListener('pointermove', function (event) {
       if (!drag) return
       if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) < 4) return
       drag = null
-      appWindow.startDragging().catch(function () {})
+      appWindow.startDragging().catch(function (err) {
+        console.error('start_dragging', err)
+      })
     })
     node.addEventListener('pointercancel', function () { drag = null })
     return function getDrag() { return drag }
@@ -987,7 +1155,9 @@
     cup.classList.remove('sip')
     void cup.offsetWidth
     cup.classList.add('sip')
-    if (st.runtime.pcOn && !st.runtime.away && !miniOn()) holdPose('sip', 1100)
+    if (st.runtime.pcOn && !st.runtime.away && !miniOn()) {
+      holdPose('sip', 1400)
+    }
     call('drink')
   })
   ;[pc, chair, cup].forEach(function (node) {
@@ -1016,14 +1186,23 @@
     render()
   })
 
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      clearPose()
+      render()
+    }
+  })
+
   listen('timer-event', function (event) {
     onTimerEvent(event.payload)
   })
 
-  invoke('get_state').then(function (snapshot) {
-    st = snapshot
-    render()
-  }).catch(function (err) {
-    console.error('get_state', err)
+  window.addEventListener('app-page-loaded', function () {
+    invoke('get_state').then(function (snapshot) {
+      st = snapshot
+      render()
+    }).catch(function (err) {
+      console.error('get_state', err)
+    })
   })
 })()

@@ -20,13 +20,15 @@ This is a **desktop reminder, not a system alarm or health tracker**: keyboard/m
 - **Water log**: 8 cups a day by default (1–20 adjustable); one cup per 60 minutes of desk time, independent of the stand-up timer.
 - **Work log**: desk time is accumulated for the day and cleared on shutdown or at midnight.
 - **Mini cup bar**: collapse the scene into a row of cups; the mini layout is persisted across restarts.
-- **Background & language**: a soft, dark, rounded backplate behind the full scene; live background opacity from 0–100%, default 50% (0% is fully transparent). The mini cup bar stays background-free. Borderless, always on top, draggable and scroll-to-zoom; Chinese/English following the system language.
+- **Background & language**: a soft, dark, rounded backplate behind the full scene; live background opacity from 0–100%, default 50% (0% is fully transparent). The mini cup bar stays background-free. Borderless, always on top, draggable with snapping to screen corners, and scroll-to-zoom; Chinese/English following the system language.
 - **Stable settings panel**: anchored to the window's top-right; window size stays fixed while settings are open, so continuous size-slider dragging cannot move the panel. Closing settings fits the window to the new scene size.
 - **Smart away**: enabled by default; 2 minutes of keyboard/mouse inactivity marks you away (1–10 minutes adjustable), and new input brings you back with a fresh stand-up interval. Work and water timers stop while the session is locked.
 - **Tray resident**: closing the window only hides it — timers and reminders keep running. Tray menu: show widget, pause/resume, quit. The hover × button hides to tray by default and can be set to quit in settings.
 - **Launch at login**: one switch in settings; the widget appears at the bottom-right after you sign in to Windows.
-- **System notifications**: scheduled reminders also go to the Windows notification center (can be muted in Windows settings).
+- **System notifications**: scheduled reminders also go to the Windows notification center (can be muted in Windows settings). If the widget is hidden and Windows notifications are switched off or filtered, a separate text prompt appears without opening the widget; click it to open the widget.
 - **Fullscreen do not disturb**: on by default. While a foreground app is fullscreen, cards, system notifications and chimes are suppressed; a tray balloon is used instead. After leaving fullscreen, stand-up and full-cup reminders are each released at most once, without a burst of repeats.
+- **Quiet pixel gestures**: a short lean–push–stretch on reminders, a 1.4-second sip on cup clicks, and one small full-cup celebration. Long sitting gradually lowers the head and body, with occasional eye rubbing. The monitor distinguishes work from rest; nights only add a subtle warm tint.
+- **Idle gestures**: a pen twirl or a glance at the phone every 3–8 minutes while working, on by default and optional in settings. New motion respects reduced-motion preferences; the mini cup bar does not play scene gestures.
 - **Log a full cup directly**: the full-cup card offers “I drank a cup” and “Got it”; the Windows notification also has an “I drank a cup” action.
 - **Weekly summary**: the tray menu shows daily cups, goal streak and total desk time for this week. Only the last 90 days of aggregates are stored — no keystrokes or window titles.
 
@@ -42,7 +44,7 @@ This project (Reminder4Health) and the DSH plugin (BigWater4Workers) are **two i
 | System notifications | Yes (Windows notification center) | No |
 | Save file | `%APPDATA%\Reminder4Health\state.json` | `localStorage` + `~/.dsh/`, **not shared** |
 | Launch at login | Built in | Follows the host |
-| Edge snapping / mirroring | Not supported | Supported |
+| Snapping / mirroring | Screen corners | Screen edges and horizontal mirror |
 | Mini cup bar position | Bottom of the widget window | Follows the input box |
 
 ## Install
@@ -80,7 +82,7 @@ Every new calendar day clears the day progress and returns the full widget to th
 | Hover, then the three-bar button | Open settings |
 | Hover, then the “×” button | Hide to tray by default (configurable to quit); timers keep running while hidden |
 | Hover, then the “—” button | Collapse to the mini cup bar; unavailable when water reminders are off |
-| Drag anywhere | Move the widget (needs >4px, so clicks still work) |
+| Drag anywhere | Move the widget (needs >4px, so clicks still work); snaps to the nearest screen corner on release when close |
 | Hover the worker and scroll | Zoom 5% per step |
 | Esc / click outside | Close the card or panel; closing the card does not acknowledge |
 | Reminder card “Not today” | Pause stand-up reminders until midnight; **water and work log keep running** |
@@ -106,6 +108,7 @@ The badge only reads “Working / Away / Off”. While paused the pose still loo
 | Idle threshold (`awayIdleMinutes`) | 2 min | 1–10 min; shown while smart away is enabled |
 | × button (`closeAction`) | Hide to tray | Hide to tray or quit; the daily state is saved before quitting |
 | Do not disturb in fullscreen (`fullscreenDnd`) | On | No cards, notifications or chimes while a fullscreen app is in the foreground; each reminder is released at most once after leaving |
+| Idle gestures (`idleActions`) | On | A pen twirl or phone glance every 3–8 minutes while working; suppressed while away, during cards, in mini mode, and with reduced motion |
 | Size | 100% | 50%–300%; the scroll wheel works too; preview while settings are open, resize the window after closing settings |
 | Badge size | 32px | 20–48px; affects the status badge under the worker |
 
@@ -150,7 +153,7 @@ Everything stays on your PC. No uploads, no telemetry. One save file:
 | Water works but no stand-up reminders | Probably mini mode; click “+” to expand |
 | Window ends up off-screen | Restarting the app clamps it back into the current monitor's work area; otherwise remove `pos` from `state.json` |
 | No chime | Click the window once (audio policy), check sound switch/volume/system mute; cards and notifications still work |
-| No system notification | Focus Assist / notification settings may filter it; the in-widget card is unaffected |
+| No system notification | Focus Assist / notification settings may filter it; the in-app text prompt still appears when the widget is hidden |
 | No reminders in fullscreen | That is fullscreen do-not-disturb: stand-up and full-cup reminders are each released once after leaving; the tray balloon can also be filtered by Focus Assist |
 | No auto-start | Ensure the setting is on; toggle it again after moving the exe |
 | SmartScreen warning | The installer is unsigned: More info → Run anyway |

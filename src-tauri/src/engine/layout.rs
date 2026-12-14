@@ -10,9 +10,18 @@ pub const MAX_HEIGHT: f64 = 900.0;
 
 /// One cup is 22px wide plus a 6px gap; the trailing action buttons and the
 /// 8px padding add up to 74px. Keep in sync with `.minibar` in dist/main.js.
-pub fn mini_size(water_goal: u32) -> (f64, f64) {
+/// `scale` follows the 画面大小 setting, clamped to the same 0.5–3.0 range.
+pub fn mini_size(water_goal: u32, scale: f32) -> (f64, f64) {
     let goal = water_goal.clamp(1, 20);
-    ((74 + i64::from(goal) * 28) as f64, MINI_HEIGHT)
+    let scale = if scale.is_finite() {
+        f64::from(scale.clamp(0.5, 3.0))
+    } else {
+        1.0
+    };
+    (
+        (74 + i64::from(goal) * 28) as f64 * scale,
+        MINI_HEIGHT * scale,
+    )
 }
 
 pub fn clamp_size(width: f64, height: f64) -> (f64, f64) {
@@ -49,6 +58,44 @@ pub fn clamp_corner(corner: (i32, i32), work: (i32, i32, u32, u32)) -> (i32, i32
         corner.0.clamp(work_x, work_x + work_w as i32),
         corner.1.clamp(work_y, work_y + work_h as i32),
     )
+}
+
+/// 窗口贴近工作区四角之一时返回吸附后的左上角（物理像素）。
+/// 阈值同时作用于横纵两个方向，只有接近角落才触发，不吸附到单条边。
+pub fn snap_to_corner(
+    pos: (i32, i32),
+    size: (u32, u32),
+    work: (i32, i32, u32, u32),
+    threshold: i32,
+) -> Option<(i32, i32)> {
+    let (px, py) = pos;
+    let (w, h) = (size.0 as i32, size.1 as i32);
+    let (work_x, work_y, work_w, work_h) = work;
+    let work_right = work_x + work_w as i32;
+    let work_bottom = work_y + work_h as i32;
+    let threshold = threshold.max(0);
+    let near_left = (px - work_x).abs() <= threshold;
+    let near_right = (px + w - work_right).abs() <= threshold;
+    let near_top = (py - work_y).abs() <= threshold;
+    let near_bottom = (py + h - work_bottom).abs() <= threshold;
+    let target_x = if near_left {
+        Some(work_x)
+    } else if near_right {
+        Some(work_right - w)
+    } else {
+        None
+    };
+    let target_y = if near_top {
+        Some(work_y)
+    } else if near_bottom {
+        Some(work_bottom - h)
+    } else {
+        None
+    };
+    match (target_x, target_y) {
+        (Some(x), Some(y)) => Some((x, y)),
+        _ => None,
+    }
 }
 
 /// Clamp a bottom-right corner so the whole window fits inside the work area.
@@ -110,11 +157,20 @@ mod tests {
 
     #[test]
     fn mini_size_follows_goal_and_stays_within_caps() {
-        assert_eq!(mini_size(8), (298.0, 64.0));
-        assert_eq!(mini_size(1), (102.0, 64.0));
-        assert_eq!(mini_size(20), (634.0, 64.0));
-        assert_eq!(mini_size(99), (634.0, 64.0));
-        assert_eq!(mini_size(0), (102.0, 64.0));
+        assert_eq!(mini_size(8, 1.0), (298.0, 64.0));
+        assert_eq!(mini_size(1, 1.0), (102.0, 64.0));
+        assert_eq!(mini_size(20, 1.0), (634.0, 64.0));
+        assert_eq!(mini_size(99, 1.0), (634.0, 64.0));
+        assert_eq!(mini_size(0, 1.0), (102.0, 64.0));
+    }
+
+    #[test]
+    fn mini_size_applies_clamped_scale() {
+        assert_eq!(mini_size(8, 0.5), (149.0, 32.0));
+        assert_eq!(mini_size(8, 3.0), (894.0, 192.0));
+        assert_eq!(mini_size(8, 9.0), (894.0, 192.0));
+        assert_eq!(mini_size(8, 0.1), (149.0, 32.0));
+        assert_eq!(mini_size(8, f32::NAN), (298.0, 64.0));
     }
 
     #[test]
@@ -144,6 +200,31 @@ mod tests {
     #[test]
     fn clamp_corner_leaves_inside_corner_untouched() {
         assert_eq!(clamp_corner((1400, 900), (0, 0, 2560, 1440)), (1400, 900));
+    }
+
+    #[test]
+    fn snap_to_corner_matches_all_four_corners_within_threshold() {
+        let work = (0, 0, 1920, 1040);
+        let size = (320, 240);
+        assert_eq!(snap_to_corner((20, 30), size, work, 48), Some((0, 0)));
+        assert_eq!(
+            snap_to_corner((1920 - 320 - 30, 20), size, work, 48),
+            Some((1600, 0))
+        );
+        assert_eq!(
+            snap_to_corner((15, 1040 - 240 - 25), size, work, 48),
+            Some((0, 800))
+        );
+        assert_eq!(
+            snap_to_corner((1920 - 320 - 40, 1040 - 240 - 40), size, work, 48),
+            Some((1600, 800))
+        );
+        assert_eq!(snap_to_corner((500, 400), size, work, 48), None);
+        assert_eq!(snap_to_corner((20, 400), size, work, 48), None);
+        assert_eq!(
+            snap_to_corner((-1920 + 10, 10), size, (-1920, 0, 1920, 1040), 48),
+            Some((-1920, 0))
+        );
     }
 
     #[test]

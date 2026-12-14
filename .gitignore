@@ -3,3 +3,5 @@
 /src-tauri/gen
 node_modules
 *.tmp
+/.claude/
+/prototypes/

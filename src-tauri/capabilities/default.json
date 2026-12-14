@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default capability for the main widget, summary and settings windows",
-  "windows": ["main", "summary", "settings"],
+  "windows": ["main", "summary", "settings", "toast"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

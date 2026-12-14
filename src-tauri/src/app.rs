@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -43,13 +43,24 @@ const SAVE_EVERY_TICKS: u32 = 15;
 /// Moved events arrive while a programmatic move is still pairing with its
 /// resize; their size can be stale, so saving then corrupts the corner.
 static MOVED_SUPPRESS_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
+/// 拖动结束后的角吸附检测：最后一次移动时间 + 是否有待检查的移动。
+static LAST_MOVE_MS: AtomicU64 = AtomicU64::new(0);
+static SNAP_PENDING: AtomicBool = AtomicBool::new(false);
+const SNAP_SETTLE_MS: u64 = 150;
+const SNAP_THRESHOLD_LOGICAL: f64 = 48.0;
 
 fn suppress_moved_persist(ms: u64) {
     MOVED_SUPPRESS_UNTIL_MS.store(now_ms() as u64 + ms, Ordering::Relaxed);
+    SNAP_PENDING.store(false, Ordering::Release);
 }
 
 fn moved_persist_suppressed() -> bool {
     (now_ms() as u64) < MOVED_SUPPRESS_UNTIL_MS.load(Ordering::Relaxed)
+}
+
+fn note_window_moved() {
+    LAST_MOVE_MS.store(now_ms() as u64, Ordering::Relaxed);
+    SNAP_PENDING.store(true, Ordering::Release);
 }
 
 pub fn run() {
@@ -61,7 +72,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .on_page_load(|window, payload| {
             // 配置窗口在 setup 状态注册前可能已开始加载；页面加载完成后再初始化。
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+                && window.app_handle().try_state::<Shared>().is_some()
+            {
                 let _ = window.eval("window.dispatchEvent(new Event('app-page-loaded'))");
             }
         })
@@ -82,7 +95,10 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = restore_position(&window, &snapshot);
                 if snapshot.runtime.mini {
-                    let (width, height) = layout::mini_size(snapshot.settings.water_goal);
+                    let (width, height) = layout::mini_size(
+                        snapshot.settings.water_goal,
+                        snapshot.settings.scale,
+                    );
                     let _ = resize_anchored(app.handle(), &window, width, height);
                 }
             }
@@ -92,6 +108,12 @@ pub fn run() {
                 ticks_since_save: 0,
                 normal_outer: None,
             }));
+            // 状态就绪后再通知预创建页面；即使错过加载事件也能安全重读。
+            for label in ["main", "settings", "summary"] {
+                if let Some(window) = app.get_webview_window(label) {
+                    let _ = window.eval("window.dispatchEvent(new Event('app-page-loaded'))");
+                }
+            }
             // Re-save the (possibly clamped) corner so an off-screen position
             // from an older build heals on disk as well.
             if let Some(window) = app.get_webview_window("main") {
@@ -108,7 +130,9 @@ pub fn run() {
             }
             build_tray(app.handle())?;
             configure_notifications(app.handle());
+            crate::outside_click::init(app.handle());
             spawn_ticker(app.handle().clone());
+            spawn_snap_watcher(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -133,6 +157,7 @@ pub fn run() {
                         let corner = (pos.x + size.width as i32, pos.y + size.height as i32);
                         persist_pos(app, &webview, corner);
                     }
+                    note_window_moved();
                 }
                 _ => {}
             }
@@ -154,7 +179,9 @@ pub fn run() {
             resize_window,
             history_report,
             open_settings,
-            close_settings
+            close_settings,
+            hide_toast,
+            open_from_toast
         ])
         .run(tauri::generate_context!())
         .expect("failed to run reminder4health");
@@ -183,18 +210,67 @@ fn after_change(app: &AppHandle, events: &[Event], snapshot: &PersistedState) {
     let _ = app.emit("state-changed", snapshot);
 }
 
+#[derive(Clone, serde::Serialize)]
+struct ToastPayload<'a> {
+    title: &'a str,
+    body: &'a str,
+}
+
 fn notify(app: &AppHandle, event: &Event) {
     let (title, body, cup) = match event {
         Event::Remind => ("该站起来活动一下了", "久坐提醒：起来走走，活动一下腰背。", false),
         Event::RetryRemind => ("再次提醒：起来活动", "上一次提醒还没确认，记得站起来活动。", false),
         Event::CupFull | Event::CupRetry => ("该喝水啦", "已经专注一小时，去接杯水吧。", true),
-        Event::ReminderHide => return,
+        Event::ReminderHide => {
+            hide_toast_window(app);
+            return;
+        }
     };
+    // Windows 通知可能被系统全局关闭，此时 toast 和托盘气泡都不会出现。
+    // 控件隐藏时用独立文字提示窗提醒，不展开挂件。
+    let main_hidden = app
+        .get_webview_window("main")
+        .and_then(|window| window.is_visible().ok())
+        .is_some_and(|visible| !visible);
+    if main_hidden {
+        show_toast(app, title, body);
+        return;
+    }
     let mut notification = app.notification().builder().title(title).body(body);
     if cup {
         notification = notification.action_type_id("drink");
     }
     let _ = notification.show();
+}
+
+fn show_toast(app: &AppHandle, title: &str, body: &str) {
+    let Some(window) = app.get_webview_window("toast") else {
+        return;
+    };
+    let _ = app.emit_to("toast", "toast-show", ToastPayload { title, body });
+    position_toast(&window);
+    let _ = window.show();
+}
+
+fn hide_toast_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("toast") {
+        let _ = window.hide();
+    }
+}
+
+/// 贴在主屏右下角任务栏上方，和 Windows 通知的位置一致。
+fn position_toast(window: &WebviewWindow) {
+    let Ok(Some(monitor)) = window.primary_monitor() else {
+        return;
+    };
+    let Ok(size) = window.outer_size() else {
+        return;
+    };
+    let area = monitor.work_area();
+    let margin = (12.0 * monitor.scale_factor()).round() as i32;
+    let x = area.position.x + area.size.width as i32 - size.width as i32 - margin;
+    let y = area.position.y + area.size.height as i32 - size.height as i32 - margin;
+    let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
 fn configure_notifications(app: &AppHandle) {
@@ -424,6 +500,68 @@ fn spawn_ticker(app: AppHandle) {
     });
 }
 
+/// 拖动结束后检测窗口是否靠近当前显示器工作区四角，靠近则贴角。
+/// startDragging 异步返回，无法在 Promise 结束时判断拖动结束，因此用轮询等待静止且左键松开。
+fn spawn_snap_watcher(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(60));
+        if !SNAP_PENDING.load(Ordering::Acquire) {
+            continue;
+        }
+        let last = LAST_MOVE_MS.load(Ordering::Relaxed);
+        if (now_ms() as u64).saturating_sub(last) < SNAP_SETTLE_MS || left_button_down() {
+            continue;
+        }
+        if !SNAP_PENDING.swap(false, Ordering::AcqRel) {
+            continue;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(window) = handle.get_webview_window("main") {
+                let _ = snap_main_window(&handle, &window);
+            }
+        });
+    });
+}
+
+#[cfg(windows)]
+fn left_button_down() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    unsafe { (GetAsyncKeyState(i32::from(VK_LBUTTON)) as u16 & 0x8000) != 0 }
+}
+
+#[cfg(not(windows))]
+fn left_button_down() -> bool {
+    false
+}
+
+fn snap_main_window(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
+    let pos = window.outer_position()?;
+    let size = window.outer_size()?;
+    let center = (pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2);
+    let Some(work) = work_area_for(window, center) else {
+        return Ok(());
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let threshold = (SNAP_THRESHOLD_LOGICAL * scale).round() as i32;
+    let Some((x, y)) = layout::snap_to_corner(
+        (pos.x, pos.y),
+        (size.width, size.height),
+        work,
+        threshold,
+    ) else {
+        return Ok(());
+    };
+    if pos.x == x && pos.y == y {
+        return Ok(());
+    }
+    suppress_moved_persist(500);
+    window.set_position(PhysicalPosition::new(x, y))?;
+    let corner = (x + size.width as i32, y + size.height as i32);
+    persist_pos(app, window, corner);
+    Ok(())
+}
+
 fn persist_pos(app: &AppHandle, window: &WebviewWindow, corner: (i32, i32)) {
     // 首次放置（存档还没有 pos）不钳制：右下角锚点贴在工作区边缘外，会被钳回(0,0)。
     let first_place = app
@@ -595,6 +733,18 @@ fn drink_to(app: AppHandle, shared: State<'_, Shared>, cup: u32) -> Result<Persi
     apply(&app, shared, move |timer| timer.drink_to(cup, now))
 }
 
+/// 文字提示自动消失，或点击后打开挂件。
+#[tauri::command]
+fn hide_toast(app: AppHandle) {
+    hide_toast_window(&app);
+}
+
+#[tauri::command]
+fn open_from_toast(app: AppHandle) {
+    hide_toast_window(&app);
+    show_main(&app);
+}
+
 #[tauri::command]
 fn ack(app: AppHandle, shared: State<'_, Shared>) -> Result<PersistedState, String> {
     let now = now_ms();
@@ -654,7 +804,7 @@ fn set_mini(
     shared: State<'_, Shared>,
     mini: bool,
 ) -> Result<PersistedState, String> {
-    let (snapshot, was_mini, goal, normal) = {
+    let (snapshot, was_mini, goal, scale, normal) = {
         let mut guard = shared.lock().map_err(|err| err.to_string())?;
         let was_mini = guard.timer.snapshot().runtime.mini;
         let normal = if mini && !was_mini {
@@ -665,14 +815,15 @@ fn set_mini(
         guard.timer.set_mini(mini);
         let snapshot = guard.timer.snapshot();
         let goal = snapshot.settings.water_goal;
+        let scale = snapshot.settings.scale;
         guard.save()?;
-        (snapshot, was_mini, goal, normal)
+        (snapshot, was_mini, goal, scale, normal)
     };
     if let Some(outer) = normal {
         if let Ok(mut guard) = shared.lock() {
             guard.normal_outer = Some(outer);
         }
-        let (width, height) = layout::mini_size(goal);
+        let (width, height) = layout::mini_size(goal, scale);
         let _ = resize_anchored(&app, &window, width, height);
     } else if !mini && was_mini {
         let restore = shared.lock().ok().and_then(|mut guard| guard.normal_outer.take());

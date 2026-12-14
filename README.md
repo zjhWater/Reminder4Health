@@ -4,15 +4,7 @@ English | [中文](README.zh.md)
 
 **A stand-up and water reminder widget for the Windows desktop.** A pixel worker sits at a computer: every 30 minutes it asks you to stand up, and the water cup fills from your desk time — click it to log a glass.
 
-> Repository: <https://github.com/zjhWater/Reminder4Health> · standalone desktop app (Tauri v2) · not a DSH plugin · MIT
-
-## What it solves
-
-- **Losing track of time while sitting**: on schedule the worker stands up, shows a reminder card and chimes, and sends a Windows notification.
-- **Not drinking enough water**: the cup fills while you sit, one glass every 60 minutes; a full cup grows and chimes.
-- **Not wanting chat noise**: no messages, no background agents, no model calls, no network, no tokens. Everything happens in the widget.
-
-This is a **desktop reminder, not a system alarm or health tracker**: keyboard/mouse idle time only estimates absence, not whether you actually stood up (reading or watching a video may count as away). It does not measure real water intake. The water goal is a habit nudge, not medical advice.
+> Repository: <https://github.com/zjhWater/Reminder4Health> · standalone desktop app (Tauri v2) · MIT
 
 ## Features
 
@@ -31,21 +23,6 @@ This is a **desktop reminder, not a system alarm or health tracker**: keyboard/m
 - **Idle gestures**: a pen twirl or a glance at the phone every 3–8 minutes while working, on by default and optional in settings. New motion respects reduced-motion preferences; the mini cup bar does not play scene gestures.
 - **Log a full cup directly**: the full-cup card offers “I drank a cup” and “Got it”; the Windows notification also has an “I drank a cup” action.
 - **Weekly summary**: the tray menu shows daily cups, goal streak and total desk time for this week. Only the last 90 days of aggregates are stored — no keystrokes or window titles.
-
-## Differences from the DSH plugin
-
-This project (Reminder4Health) and the DSH plugin (BigWater4Workers) are **two independent projects**. The UI and timing rules are shared, but:
-
-| | Reminder4Health | DSH plugin |
-| --- | --- | --- |
-| Form | Standalone Windows app with tray | In-page widget inside DSH desktop |
-| Closing the window | Hides to tray, **keeps reminding** | Reminders stop when the page closes |
-| Real quit | Tray menu → Quit | Close the DSH page |
-| System notifications | Yes (Windows notification center) | No |
-| Save file | `%APPDATA%\Reminder4Health\state.json` | `localStorage` + `~/.dsh/`, **not shared** |
-| Launch at login | Built in | Follows the host |
-| Snapping / mirroring | Screen corners | Screen edges and horizontal mirror |
-| Mini cup bar position | Bottom of the widget window | Follows the input box |
 
 ## Install
 

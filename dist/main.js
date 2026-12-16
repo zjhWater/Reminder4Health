@@ -955,7 +955,7 @@
   function miniWindowSize() {
     var goal = st ? clampInt(st.settings.waterGoal, 1, 20, 8) : 8
     var scale = st ? Math.min(3, Math.max(0.5, Number(st.settings.scale) || 1)) : 1
-    return [(74 + goal * 28) * scale, MINI_HEIGHT * scale]
+    return [(84 + goal * 28) * scale, MINI_HEIGHT * scale]
   }
 
   function contentSize() {

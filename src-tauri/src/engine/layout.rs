@@ -2,14 +2,15 @@
 /// handles so the decisions (mini size, clamping, anchoring) are unit-tested.
 pub const DEFAULT_WIDTH: f64 = 320.0;
 pub const DEFAULT_HEIGHT: f64 = 240.0;
-pub const MINI_HEIGHT: f64 = 64.0;
+pub const MINI_HEIGHT: f64 = 88.0;
 pub const MIN_WIDTH: f64 = 120.0;
 pub const MAX_WIDTH: f64 = 900.0;
 pub const MIN_HEIGHT: f64 = 60.0;
 pub const MAX_HEIGHT: f64 = 900.0;
 
-/// One cup is 22px wide plus a 6px gap; the trailing action buttons and the
-/// 8px padding add up to 74px. Keep in sync with `.minibar` in dist/main.js.
+/// One cup is 22px wide plus a 6px gap; the trailing action buttons and
+/// paddings add up to 84px. Keep in sync with `.minibar` in dist/main.js.
+/// 高度 88 为满杯 2 倍放大与呼吸动画留出空间。
 /// `scale` follows the 画面大小 setting, clamped to the same 0.5–3.0 range.
 pub fn mini_size(water_goal: u32, scale: f32) -> (f64, f64) {
     let goal = water_goal.clamp(1, 20);
@@ -19,7 +20,7 @@ pub fn mini_size(water_goal: u32, scale: f32) -> (f64, f64) {
         1.0
     };
     (
-        (74 + i64::from(goal) * 28) as f64 * scale,
+        (84 + i64::from(goal) * 28) as f64 * scale,
         MINI_HEIGHT * scale,
     )
 }
@@ -157,20 +158,20 @@ mod tests {
 
     #[test]
     fn mini_size_follows_goal_and_stays_within_caps() {
-        assert_eq!(mini_size(8, 1.0), (298.0, 64.0));
-        assert_eq!(mini_size(1, 1.0), (102.0, 64.0));
-        assert_eq!(mini_size(20, 1.0), (634.0, 64.0));
-        assert_eq!(mini_size(99, 1.0), (634.0, 64.0));
-        assert_eq!(mini_size(0, 1.0), (102.0, 64.0));
+        assert_eq!(mini_size(8, 1.0), (308.0, 88.0));
+        assert_eq!(mini_size(1, 1.0), (112.0, 88.0));
+        assert_eq!(mini_size(20, 1.0), (644.0, 88.0));
+        assert_eq!(mini_size(99, 1.0), (644.0, 88.0));
+        assert_eq!(mini_size(0, 1.0), (112.0, 88.0));
     }
 
     #[test]
     fn mini_size_applies_clamped_scale() {
-        assert_eq!(mini_size(8, 0.5), (149.0, 32.0));
-        assert_eq!(mini_size(8, 3.0), (894.0, 192.0));
-        assert_eq!(mini_size(8, 9.0), (894.0, 192.0));
-        assert_eq!(mini_size(8, 0.1), (149.0, 32.0));
-        assert_eq!(mini_size(8, f32::NAN), (298.0, 64.0));
+        assert_eq!(mini_size(8, 0.5), (154.0, 44.0));
+        assert_eq!(mini_size(8, 3.0), (924.0, 264.0));
+        assert_eq!(mini_size(8, 9.0), (924.0, 264.0));
+        assert_eq!(mini_size(8, 0.1), (154.0, 44.0));
+        assert_eq!(mini_size(8, f32::NAN), (308.0, 88.0));
     }
 
     #[test]
